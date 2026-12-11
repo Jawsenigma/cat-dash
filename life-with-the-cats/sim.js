@@ -40,7 +40,7 @@ export function tick(G, mins, o = {}) { const ev = [], a = G.min, b = a + mins, 
   G.health = cl(G.health + mins / 60 * (G.sleep < 15 || G.hunger < 15 ? -8 : 2));
   const cross = t => a < t && b >= t;
   const his = G.who === 'tanmay';
-  if (cross(950) && !his) { if (o.withT) G.d.tStay = true; else if (G.mem.textFirst && !G.d.tYes) G.d.tStay = true; else if (o.away) G.d.tMissed = true; else { G.d.tHere = true; G.d.tCame = true; ev.push('tArrive'); if (G.mem.biscuits === G.day) { G.hunger = cl(G.hunger + 10); ev.push('biscuits'); } } }
+  if (cross(950) && !his) { if (o.live) ev.push('tLive'); else if (o.withT) G.d.tStay = true; else if (G.mem.textFirst && !G.d.tYes) G.d.tStay = true; else if (o.away) G.d.tMissed = true; else { G.d.tHere = true; G.d.tCame = true; ev.push('tArrive'); if (G.mem.biscuits === G.day) { G.hunger = cl(G.hunger + 10); ev.push('biscuits'); } } }
   if (cross(1140) && dow(G.day) === 6 && G.mem.sat && !G.d.dated && !o.away) ev.push('date');
   if (cross(1080) && G.d.tHere) { G.d.tHere = false; ev.push('tLeave'); }
   if (G.d.simbaOut && b >= G.d.simbaOut && !o.away) { G.d.simbaOut = 0; ev.push('simbaBack'); }
@@ -324,4 +324,10 @@ const EPISODES = { 'EP4-WORKDAY': ['In episode 4 Cali went to work in the bag. S
 export function episode(G, code) { const k = String(code || '').trim().toUpperCase(), e = EPISODES[k]; if (!e) return 'That is not an episode code.'; G.eps = G.eps || []; if (G.eps.includes(k)) return 'That episode is already in the game.'; G.eps.push(k); e[1](G); return e[0]; }
 
 // ---- the TV ----
-export function tv(G, withT) { if (!withT) { G.sleep = cl(G.sleep + 6); return { t: 30, text: 'You watch half an hour of something with the sound low. Saki watches it too.' }; } G.d.withT += 45; G.sleep = cl(G.sleep + 4); if (!G.d.tv) { G.d.tv = true; G.love = cl(G.love + 2); } return { t: 45, text: 'You watch two episodes together. Floppy sleeps across both of you. Neither of you could say what happened in them.' }; }
+const SHOWS = [['lizards', 'a documentary about lizards', ' Cali sits a foot from the screen for all of it.'], ['cricket', 'the cricket highlights', ' Somebody is out. Neither of you saw how.'], ['cooking', 'a cooking contest', ' Macy watches the pan the whole time.'], ['space', 'an old space cartoon', ' The rocket is on strings. You can see them.'], ['mystery', 'a detective series', ' You guess the wrong person.']];
+export function tv(G, withT) { const sh = SHOWS[(G.day * 2 + Math.floor((G.min % 1440) / 90)) % SHOWS.length]; if (!withT) { G.sleep = cl(G.sleep + 6); return { t: 30, show: sh[0], text: 'You watch half an hour of ' + sh[1] + ' with the sound low. Saki watches it too.' }; } G.d.withT += 45; G.sleep = cl(G.sleep + 4); if (!G.d.tv) { G.d.tv = true; G.love = cl(G.love + 2); } return { t: 45, show: sh[0], text: 'You watch ' + sh[1] + ' together. Floppy sleeps across both of you.' + sh[2] }; }
+// ---- dates ----
+export const DATES = { cafe: ['Coffee at the café', 9], rest: ['Dinner at the restaurant', 32], home: ['Chai at Bethany\'s flat', 0], tanmay: ['An evening at Tanmay\'s place', 0] };
+const DATETEXT = { cafe: 'You take the table by the window. The coffee goes cold while you talk.', rest: 'Lupita brings more than you ordered. You stay until the candle is low.', home: 'Chai on the sofa. Saki gives up the corner after a while.', tanmay: 'The dogs take the sofa. The two of you take the floor.' };
+export function dateDone(G, place) { const D = DATES[place], pay = Math.min(G.money, D[1]); if (pay) cash(G, -pay, D[0]); const first = !G.d.dated2; G.d.dated2 = true; G.d.withT += 60; G.love = cl(G.love + (first ? 5 : 2)); if (place === 'rest') { G.hunger = cl(G.hunger + 60); G.d.ateOut = true; } else G.hunger = cl(G.hunger + 12); return { t: 60, text: DATETEXT[place] + (pay ? ' It comes to $' + pay + '.' : '') }; }
+export function dateMissed(G, n) { G.love = cl(G.love - n); }

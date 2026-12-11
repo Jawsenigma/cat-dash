@@ -35,7 +35,7 @@ function loadPeer() { if (!peerLib) peerLib = new Promise((res, rej) => { if (wi
 async function roomId(who) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lwc|' + (CFG.shareUrl || '') + '|' + house() + '|' + pre)); return 'lwc-' + [...new Uint8Array(h)].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('') + '-' + who; }
 // whatever arrives from the other browser is checked before the game sees it
 function clean(d) { const num = n => typeof n === 'number' && isFinite(n); if (!d || typeof d !== 'object' || (d.w !== 'bethany' && d.w !== 'tanmay') || d.w === liveWho || typeof d.pl !== 'string' || !/^[a-z]{1,12}$/.test(d.pl) || !num(d.x) || !num(d.z)) return null; return { w: d.w, pl: d.pl, x: Math.max(-40, Math.min(40, d.x)), z: Math.max(-10, Math.min(10, d.z)), t: Date.now(), act: typeof d.act === 'string' && /^[a-z]{1,12}$/.test(d.act) ? d.act : '', n: num(d.n) ? d.n : 0 }; }
-function hook(c) { c.on('open', () => { if (conn && conn !== c && conn.open) { try { c.close(); } catch (e) {} return; } conn = c; dialing = null; state.live = true; }); c.on('data', d => { const v = clean(d); if (!v) return; lastIn = v; if (v.act && onAct) { try { onAct(v); } catch (e) {} } }); const gone = () => { if (dialing === c) dialing = null; if (conn === c) { conn = null; lastIn = null; state.live = false; } }; c.on('close', gone); c.on('error', gone); }
+function hook(c) { c.on('open', () => { if (conn && conn !== c && conn.open) { try { c.close(); } catch (e) {} return; } conn = c; dialing = null; state.live = true; }); c.on('data', d => { if (d && typeof d === 'object' && d.k) { const m = cleanMsg(d, liveWho); if (m && onMsg) { try { onMsg(m, true); } catch (e) {} } return; } const v = clean(d); if (!v) return; lastIn = v; if (v.act && onAct) { try { onAct(v); } catch (e) {} } }); const gone = () => { if (dialing === c) dialing = null; if (conn === c) { conn = null; lastIn = null; state.live = false; } }; c.on('close', gone); c.on('error', gone); }
 export function stopLive() { try { if (conn) conn.close(); } catch (e) {} try { if (peer) peer.destroy(); } catch (e) {} peer = null; conn = null; dialing = null; lastIn = null; liveKey = ''; state.live = false; }
 // start (or restart) the link for whoever is playing. She calls and he answers; she keeps trying while he is not there.
 export async function goLive(who) { try { if (window.claude || !(CFG.shareUrl || house()) || !window.crypto || !crypto.subtle) return; const id = await roomId(who); if (peer && liveKey === id && !peer.destroyed) return; stopLive(); liveKey = id; liveWho = who; await loadPeer(); if (liveKey !== id) return;
@@ -45,3 +45,19 @@ export async function goLive(who) { try { if (window.claude || !(CFG.shareUrl ||
 // something done together, told to the other one. onAction sets what happens when one arrives.
 export function sendAct(p) { try { if (conn && conn.open) conn.send(p); } catch (e) {} }
 export function onAction(fn) { onAct = fn; }
+
+// ---- real texts between the two of them ----
+// Sent straight over the direct link when it is up. Otherwise left in the other one's mailbox, which their game reads when it opens.
+let onMsg = null; const FEEL_IDS = ['loved', 'happy', 'laughed', 'okay', 'sad', 'annoyed', 'hurt'], ID_RE = /^[a-z0-9]{6,24}$/;
+// a text or a feeling from the other one, checked. self is who is playing here: nothing "from" them is accepted.
+export function cleanMsg(d, self) { if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !ID_RE.test(d.id) || (d.w !== 'bethany' && d.w !== 'tanmay') || d.w === self) return null;
+  if (d.k === 'msg') { const text = String(d.text == null ? '' : d.text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); return text ? { k: 'msg', w: d.w, id: d.id, text, t: typeof d.t === 'number' && isFinite(d.t) ? d.t : Date.now() } : null; }
+  if (d.k === 'plan') return ['cafe', 'rest', 'home', 'tanmay'].includes(d.place) && [3, 5, 10].includes(d.mins) ? { k: 'plan', w: d.w, id: d.id, place: d.place, mins: d.mins } : null;
+  if (d.k === 'planok' || d.k === 'planno' || d.k === 'plango') return typeof d.ref === 'string' && ID_RE.test(d.ref) ? { k: d.k, w: d.w, id: d.id, ref: d.ref } : null;
+  if (d.k === 'feel') return FEEL_IDS.includes(d.feel) && typeof d.ref === 'string' && ID_RE.test(d.ref) ? { k: 'feel', w: d.w, id: d.id, ref: d.ref, feel: d.feel } : null; return null; }
+export function onMessage(fn) { onMsg = fn; }
+export function sendLive(m) { try { if (conn && conn.open) { conn.send(m); return true; } } catch (e) {} return false; }
+// The mailbox is one row, kept under a "weeks" name with the number 9000 so the same Google script accepts it.
+const box = who => 'weeks/' + pre + who + '-9000';
+export async function mailPut(to, entry) { try { if (!db) return false; const ref = db.doc(box(to)), s = await ref.get(), d = s.exists ? s.data() : null, list = (d && Array.isArray(d.list) ? d.list : []).slice(-11); list.push(entry); await ref.set({ list, at: Date.now() }); return true; } catch (e) { return false; } }
+export async function mailGet(me) { try { if (!db) return []; const s = await db.doc(box(me)).get(), d = s.exists ? s.data() : null; return d && Array.isArray(d.list) ? d.list.slice(-12) : []; } catch (e) { return []; } }

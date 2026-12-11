@@ -38,7 +38,9 @@ export function buildStreet(B, career, his) { const out = { hits: {}, lamps: [] 
   for (let i = 0; i < 8; i++) { const x = -36 + i * 9; B.cyl(0.12, 0.15, 1.5, '#8f6442', x, 0.75, BZ + 1.9, {}, 10); B.ball(0.85, i % 2 ? '#58b583' : '#4fae7b', x, 2.2, BZ + 1.9); B.ball(0.6, '#6cc795', x + 0.4, 2.75, BZ + 2.0); }
   for (let i = 0; i < 7; i++) { const x = -27 + i * 9; B.cyl(0.05, 0.07, 3.3, '#4a4458', x, 1.65, BZ + 2.1, {}, 8); const bl = B.ball(0.14, '#fff3c4', x, 3.35, BZ + 2.1, { emissive: '#ffe9a0', emissiveIntensity: 0.4 }); bl.castShadow = false; out.lamps.push(bl); }
   for (const x of [-40, 40]) for (let i = 0; i < 3; i++) { B.cyl(0.14, 0.18, 1.6, '#8f6442', x + i * 2.2 * Math.sign(x), 0.8, BZ - 0.5 + i, {}, 10); B.ball(1.1, '#4fae7b', x + i * 2.2 * Math.sign(x), 2.4, BZ - 0.5 + i); }
-  const c = car(B, '#f2b84b'); c.position.set(P('home') + 1.5, 0, 1.3); out.car = c; return out; }
+  const c = car(B, his ? '#3d5a4c' : '#f2b84b', his ? { seat: '#2b2342' } : {}); c.position.set(P('home') + 1.5, 0, 1.3); out.car = c;
+  if (his) { for (const [w, h, d, col, y] of [[1.5, 0.05, 1.0, '#1c2426', 1.56], [1.0, 0.24, 0.7, '#2b2342', 1.72]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(col, { roughness: 0.6 })); m.position.set(-0.3, y, 0); m.castShadow = true; c.add(m); } }   // his has a roof box, for the dogs' things
+  return out; }
 
 // a small room behind a door. Returns hit boxes: exit, counter, plus one or two extras by place.
 export function buildRoom(B, id, career) { const out = { hits: {} }, S = SHOPS.find(s => s.id === id), hit = (k, ...a) => { out.hits[k] = hitBox(B.g, ...a); };
