@@ -19,4 +19,8 @@ Without this the game still plays; each computer just keeps to itself.
 6. If you set a house code: each of you types it once on the game's main menu. It is kept on that computer and is never in these files.
 
 What is shared: the one-line code for each finished day, the week reports, and what each of you is wearing.
-Seeing each other walk around live only works on the Claude page, not here.
+When both of you have the game open at the same time, you also see each other move, and texts arrive at once.
+
+## Updating
+
+Upload the changed files over the old ones. Never upload `config.js` again: the copy on GitHub holds your sheet address.

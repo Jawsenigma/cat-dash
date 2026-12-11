@@ -123,7 +123,8 @@ export function reply(G, who, i) { const P = G.phone, w = P.wait[who]; if (!w) r
 // called as time passes. Returns [{ who, text }] for each new message, for the banner.
 export function poll(G) { const P = G.phone, news = []; if (G.warn < (G.mem.warnTold || 0)) G.mem.warnTold = G.warn;
   for (const who of Object.keys(P.wait)) { const w = P.wait[who], n = N[w.id]; if (n.drop && n.drop(G)) { delete P.wait[who]; continue; } if (w.day < G.day || G.min - w.at >= (n.patience || 240)) { const i = n.opts.findIndex(o => o.say === null); if (i >= 0) for (const e of reply(G, who, i)) news.push({ who, text: e.text }); else delete P.wait[who]; } }
-  for (const [id, when, key] of STARTS) { const k = typeof key === 'function' ? key(G) : key === 'day' ? id + ':' + G.day : id; if (P.sent.includes(k) || !when(G)) continue; const who = N[id].who, w = P.wait[who];
+  for (const [id, when, key] of STARTS) { if (G.liveNow && (N[id].who === 'tanmay' || N[id].who === 'bethany')) continue;   // the real one is playing: the game does not text for them
+    const k = typeof key === 'function' ? key(G) : key === 'day' ? id + ':' + G.day : id; if (P.sent.includes(k) || !when(G)) continue; const who = N[id].who, w = P.wait[who];
     if (w) { const fresh = w.day === G.day && G.min - w.at < 20, mine = !(typeof N[id].msgs === 'function' || N[id].msgs.length); if (fresh || mine) continue; const i = N[w.id].opts.findIndex(o => o.say === null); if (i >= 0) for (const e of reply(G, who, i)) news.push({ who, text: e.text }); else delete P.wait[who]; }
     P.sent.push(k); const out = deliver(G, id); for (const e of out) news.push({ who: N[id].who, text: e.text }); if (!out.length) news.push({ who: N[id].who, text: null }); }
   return news; }

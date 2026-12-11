@@ -1,5 +1,6 @@
 // The rest of her flat: a kitchen to the left of the living room and a bedroom to the right, built from the same blocks.
 import { THREE, ctex, mat } from './engine.js';
+import { desk } from './town.js';
 const PI = Math.PI, BZ = -2.6, WOOD = '#9a6a43', DK = '#2b2342';
 export const BOWLS = { simba: '#f6953b', macy: '#fffaf2', saki: '#5d5b68', floppy: '#f8ba68', cali: '#2c2733' };
 export function extendHome(B) { const out = { food: [], hits: {} };
@@ -52,5 +53,6 @@ export function extendHome(B) { const out = { food: [], hits: {} };
   const bag = B.grp(2.2, 2.12, BZ + 0.24); bag.box(0.17, 0.24, 0.08, '#ff8fb0', 0, 0, 0, 0.02); bag.box(0.12, 0.07, 0.085, '#fff3c4', 0, 0.02, 0, 0.01); out.bagTop = bag.g;
   const fl = B.grp(2.25, 0.03, -1.75); fl.g.rotation.y = 0.5; fl.box(0.24, 0.035, 0.17, '#ff8fb0', 0, 0, 0, 0.012); fl.box(0.07, 0.04, 0.12, '#fff3c4', 0.02, 0, 0, 0.01); for (const [x, z] of [[0.2, 0.12], [0.26, -0.05], [0.14, -0.16]]) fl.ball(0.012, '#8a5a3a', x, -0.015, z); out.bagFloor = fl.g; fl.g.visible = false;
   const lz = B.grp(2.72, 2.42, BZ + 0.015); lz.g.rotation.z = 0.5; const body = lz.ball(0.05, '#8a6a4a', 0, 0, 0); body.scale.set(1.5, 0.55, 0.25); const head = lz.ball(0.028, '#8a6a4a', 0.085, 0, 0); head.scale.z = 0.35; for (const [x, y] of [[0.04, 0.04], [0.04, -0.04], [-0.04, 0.045], [-0.04, -0.045]]) lz.box(0.012, 0.045, 0.008, '#6f5238', x, y, 0, 0.003).rotation.z = y > 0 ? 0.5 : -0.5; lz.g.traverse(m => { if (m.isMesh) m.castShadow = false; }); out.lizard = lz.g; lz.g.visible = false;
+  out.desk = desk(B, -3.15, { chair: '#e98f7f', top: '#d9a86c' }); out.hits.desk = out.desk.hit;
   hit('shelf', 1.35, 2.3, 0.5, 1.75, 1.15, BZ + 0.25); hit('bag', 0.6, 0.3, 0.5, 2.25, 0.15, -1.75); hit('lizard', 0.5, 0.4, 0.12, 2.72, 2.42, BZ + 0.06);
   return out; }
