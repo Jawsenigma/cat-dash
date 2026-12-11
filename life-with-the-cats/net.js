@@ -20,9 +20,28 @@ export function putDay(who, day, data) { try { if (db) db.doc('days/' + pre + wh
 export async function getDay(who, day) { try { if (!db) return null; const s = await db.doc('days/' + pre + who + '-' + day).get(); return s.exists ? s.data() : null; } catch (e) { return null; } }
 export function putWeek(who, n, data) { try { if (db) db.doc('weeks/' + pre + who + '-' + n).set(data).catch(() => {}); } catch (e) {} }
 // where I am right now, for whoever else has the page open
-export function here(p) { try { if (room) room.presence(p).catch(() => {}); } catch (e) {} }
+export function here(p) { try { if (room) room.presence(p).catch(() => {}); } catch (e) {} try { if (conn && conn.open) conn.send(p); } catch (e) {} }
 // the other player, if they are on the page right now
-export function other(who) { try { for (const p of peers) { if (p.isMe || p.kind !== 'viewer') continue; const s = p.presence || {}; if (s.w === who && typeof s.x === 'number' && typeof s.z === 'number' && typeof s.pl === 'string' && Date.now() - (s.t || 0) < 6000) return s; } } catch (e) {} return null; }
+export function other(who) { if (lastIn && lastIn.w === who && Date.now() - lastIn.t < 3000) return lastIn; try { for (const p of peers) { if (p.isMe || p.kind !== 'viewer') continue; const s = p.presence || {}; if (s.w === who && typeof s.x === 'number' && typeof s.z === 'number' && typeof s.pl === 'string' && Date.now() - (s.t || 0) < 6000) return s; } } catch (e) {} return null; }
 // what each of them is wearing, so the other one's game can draw it
 export function putLook(who, data) { try { if (db) db.doc('looks/' + pre + who).set(data).catch(() => {}); } catch (e) {} }
 export async function getLook(who) { try { if (!db) return null; const s = await db.doc('looks/' + pre + who).get(); return s.exists ? s.data() : null; } catch (e) { return null; } }
+
+// ---- live meeting away from the Claude page: the two browsers talk straight to each other (WebRTC, set up by PeerJS) ----
+// Each of them gets an id worked out from the sheet address and the house code, so only the two of them land in the same pair.
+let peer = null, conn = null, dialing = null, liveKey = '', liveWho = '', lastIn = null, peerLib = null, onAct = null;
+const peerOpts = () => LOCAL && CFG.peerHost ? Object.assign({ debug: 0 }, CFG.peerHost) : { debug: 0 };
+function loadPeer() { if (!peerLib) peerLib = new Promise((res, rej) => { if (window.Peer) return res(); const el = document.createElement('script'); el.src = 'peerjs.min.js'; el.onload = () => res(); el.onerror = () => { peerLib = null; rej(new Error('no peer library')); }; document.head.appendChild(el); }); return peerLib; }
+async function roomId(who) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lwc|' + (CFG.shareUrl || '') + '|' + house() + '|' + pre)); return 'lwc-' + [...new Uint8Array(h)].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('') + '-' + who; }
+// whatever arrives from the other browser is checked before the game sees it
+function clean(d) { const num = n => typeof n === 'number' && isFinite(n); if (!d || typeof d !== 'object' || (d.w !== 'bethany' && d.w !== 'tanmay') || d.w === liveWho || typeof d.pl !== 'string' || !/^[a-z]{1,12}$/.test(d.pl) || !num(d.x) || !num(d.z)) return null; return { w: d.w, pl: d.pl, x: Math.max(-40, Math.min(40, d.x)), z: Math.max(-10, Math.min(10, d.z)), t: Date.now(), act: typeof d.act === 'string' && /^[a-z]{1,12}$/.test(d.act) ? d.act : '', n: num(d.n) ? d.n : 0 }; }
+function hook(c) { c.on('open', () => { if (conn && conn !== c && conn.open) { try { c.close(); } catch (e) {} return; } conn = c; dialing = null; state.live = true; }); c.on('data', d => { const v = clean(d); if (!v) return; lastIn = v; if (v.act && onAct) { try { onAct(v); } catch (e) {} } }); const gone = () => { if (dialing === c) dialing = null; if (conn === c) { conn = null; lastIn = null; state.live = false; } }; c.on('close', gone); c.on('error', gone); }
+export function stopLive() { try { if (conn) conn.close(); } catch (e) {} try { if (peer) peer.destroy(); } catch (e) {} peer = null; conn = null; dialing = null; lastIn = null; liveKey = ''; state.live = false; }
+// start (or restart) the link for whoever is playing. She calls and he answers; she keeps trying while he is not there.
+export async function goLive(who) { try { if (window.claude || !(CFG.shareUrl || house()) || !window.crypto || !crypto.subtle) return; const id = await roomId(who); if (peer && liveKey === id && !peer.destroyed) return; stopLive(); liveKey = id; liveWho = who; await loadPeer(); if (liveKey !== id) return;
+    const other = await roomId(who === 'bethany' ? 'tanmay' : 'bethany'), p = peer = new window.Peer(id, peerOpts());
+    p.on('connection', c => hook(c)); p.on('disconnected', () => { setTimeout(() => { try { if (peer === p && !p.destroyed) p.reconnect(); } catch (e) {} }, 1500); }); p.on('error', e => { if (e && e.type === 'unavailable-id') state.liveErr = 'This player is already open in another window.'; });
+    const dial = () => { if (peer !== p || p.destroyed) return; if (!conn && p.open && who === 'bethany') { try { if (dialing) dialing.close(); } catch (e) {} try { dialing = p.connect(other, { reliable: true, serialization: 'json' }); hook(dialing); } catch (e) {} } setTimeout(dial, 4000); }; p.on('open', dial); } catch (e) {} }
+// something done together, told to the other one. onAction sets what happens when one arrives.
+export function sendAct(p) { try { if (conn && conn.open) conn.send(p); } catch (e) {} }
+export function onAction(fn) { onAct = fn; }

@@ -118,7 +118,7 @@ export function cook(G, quick, give) {
   if (!quick && G.stock.herbs > 0) { G.stock.herbs--; G.hunger = cl(G.hunger + 10); text += ' Coriander from the garden goes on top.'; }
   G.hunger = cl(G.hunger + (quick ? 30 : 60)); return { text, t: quick ? 10 : 40 }; }
 export function cookDal(G) { if (G.stock.meals < 1) return { text: 'The fridge is empty.', t: 0 }; G.stock.meals--; G.d.cooked = true; G.hunger = cl(G.hunger + 80);
-  if (G.d.tHere) { G.love = cl(G.love + 2); G.d.withT += 45; return { text: 'You make your mum\'s dal. Tanmay has two bowls and asks for the recipe. You tell him it is not yours to give.', t: 45 }; } return { text: 'You make your mum\'s dal. You soaked the lentils first, as told.', t: 45 }; }
+  if (G.d.tHere || G.liveT) { G.love = cl(G.love + 2); G.d.withT += 45; return { text: 'You make your mum\'s dal. Tanmay has two bowls and asks for the recipe. You tell him it is not yours to give.', t: 45 }; } return { text: 'You make your mum\'s dal. You soaked the lentils first, as told.', t: 45 }; }
 export function dateNight(G) { const out = G.mem.sat === 'out'; G.d.dated = true; G.d.withT += 120; G.hunger = 100; G.mem.sat = null;
   if (G.who === 'tanmay') { if (!out) { G.love = cl(G.love + 5); return { text: 'You cook dal in her kitchen and use every pan she owns. She washes and you dry.', t: 110, fade: 'Saturday, seven o\'clock' }; } if (G.money >= 44) cash(G, -44, 'Dinner out'); G.love = cl(G.love + 6); return { text: 'Tacos at Casa Lupita. You order too much and she takes half of it home in a box.', t: 130, fade: 'Saturday, seven o\'clock' }; }
   if (!out) { G.love = cl(G.love + 5); return { text: 'He cooks dal in your kitchen and uses every pan you own. You wash up together.', t: 110, fade: 'Saturday, seven o\'clock' }; }
@@ -160,7 +160,7 @@ function caseMissed(G, lines) { const c = G.case; c.state = 'done'; c.score = 0;
 
 // ---------- Tanmay ----------
 export function chai(G) { if (G.stock.chai < 1) return { text: 'There is no milk for chai.', t: 0 }; G.stock.chai--; G.hunger = cl(G.hunger + 6); G.sleep = cl(G.sleep + 5); G.d.chai++;
-  if (!G.d.tHere) { if (G.stock.ginger > 0) { G.stock.ginger--; G.sleep = cl(G.sleep + 5); return { text: 'You make one cup with ginger from the garden and drink it by the window.', t: 20 }; } return { text: 'You make one cup and drink it by the window.', t: 20 }; }
+  if (!(G.d.tHere || G.liveT)) { if (G.stock.ginger > 0) { G.stock.ginger--; G.sleep = cl(G.sleep + 5); return { text: 'You make one cup with ginger from the garden and drink it by the window.', t: 20 }; } return { text: 'You make one cup and drink it by the window.', t: 20 }; }
   if (G.wk) G.wk.chai++; const mint = G.stock.mint > 0 && G.d.chai === 1; if (mint) { G.stock.mint--; G.love = cl(G.love + 1); }
   if (G.mem.tMakes === G.day && G.d.chai === 1) { G.love = cl(G.love + 4); G.d.withT += 20; G.mem.tMakes = 0; return { text: 'He makes it this time. It is too sweet. You drink all of it.', t: 20 }; }
   const m = G.min % 1440, four = m >= 930 && m <= 1020, first = G.d.chai === 1; G.love = cl(G.love + (first ? (four ? 3 : 1) : 0)); G.d.withT += 20;
