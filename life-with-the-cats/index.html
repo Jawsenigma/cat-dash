@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Life with the Cats">
 <title>The first room</title>
 <meta name="claude:search" content="A small 3D flat you walk around in as a drawn character: living room, kitchen and bedroom, seen from above, with five cats. You play a day at home: a clock, sleep and food bars, money and weekly rent, a love bar and a trust bar for each cat, chai at four, feeding the cats, going to work and sleeping. A prototype of a cozy life-sim and observation game.">
 <style>
@@ -94,6 +94,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6e7d3;font:16px/1.4 
 .opt{margin:0 0 16px}.opt b{display:block;margin-bottom:8px}.sw{width:44px;height:44px;border-radius:22px;border:3px solid transparent;cursor:pointer;margin-right:8px}.sw.on{border-color:#fff}
 .fit>div{flex:1;min-width:280px}#prev{position:sticky;top:8px}#fitRows .opt{margin-bottom:10px}#fitRows .opt b{margin-bottom:6px}#fitRows .sw{width:36px;height:36px;margin-bottom:6px}.pick:disabled{opacity:.5;cursor:default}.pick{margin-bottom:8px;font:inherit;background:#fbf5e8;color:#1c2426;border:3px solid transparent;border-radius:12px;padding:10px 18px;cursor:pointer;margin-right:8px}.pick.on{border-color:#e9a23b}
 #load{left:50%;top:50%;transform:translate(-50%,-50%)}[hidden]{display:none!important}
+.mlink{display:inline-block;margin-top:16px;color:#a9c4c2;font-size:14px;text-underline-offset:3px}.mlink:hover{color:#f4ecd9}
+/* ---- phones ---- */
+#pad{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:10px;z-index:6;width:150px;height:150px;touch-action:none}#pad.off{display:none}#pad button{position:absolute;width:48px;height:48px;border-radius:14px;border:0;background:rgba(18,52,59,.82);color:#f4ecd9;font-size:18px;line-height:1;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}#pad button:active{background:#e9a23b;color:#1c2426}
+#pad .pu{left:51px;top:0}#pad .pl{left:0;top:51px}#pad .pr{left:102px;top:51px}#pad .pd{left:51px;top:102px}#pad .zi,#pad .zo{position:fixed;right:max(8px,env(safe-area-inset-right));width:42px;height:42px;font-size:22px}#pad .zi{bottom:104px}#pad .zo{bottom:56px}
+#rot{display:none}
+@media (pointer:coarse){html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}#tip{display:none!important}}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px){#rot{display:flex;position:fixed;inset:0;z-index:30;background:#12343b;color:#f4ecd9;align-items:center;justify-content:center;text-align:center;padding:24px}#rot div{display:flex;flex-direction:column;gap:8px}#rot b{font-size:24px;color:#e9a23b}#rot div::before{content:'';width:64px;height:38px;margin:0 auto 12px;border:4px solid #f4ecd9;border-radius:9px}}
+/* a short screen: a phone held sideways. The laptop layout is untouched. */
+@media (max-height:540px){
+#hud{left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));top:5px;padding:5px 10px;font-size:11px;border-radius:12px}#r1{flex-wrap:nowrap;gap:4px 10px}#clock{font-size:14px}#bars{flex-wrap:nowrap;gap:6px;min-width:0}.gap{width:2px;flex:none}.row{width:auto;flex:1 1 0;min-width:0;max-width:74px}.row .top{line-height:1.15}.lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.track{height:5px;margin-top:1px}
+#r2{margin-top:4px;gap:8px}#bar{display:flex;gap:6px;flex:none}#bar button{font-size:12px;padding:7px 11px;border-radius:9px;white-space:nowrap}#bSnd{display:none}
+#hint{bottom:6px;font-size:12px;padding:6px 12px;max-width:56vw;pointer-events:none;opacity:.92}
+#panel{z-index:2;top:74px;right:max(6px,env(safe-area-inset-right));width:min(330px,48vw);max-height:calc(100vh - 82px);max-height:calc(100dvh - 82px);overflow:auto;padding:10px 12px}#pacts button{padding:10px 12px}#pclose{font-size:24px;padding:6px 10px}
+#phone{top:6px;right:max(8px,env(safe-area-inset-right));height:calc(100vh - 12px);height:calc(100dvh - 12px);z-index:5}#banner{top:74px}
+#modal{padding:8px}.sheet{padding:14px 18px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);width:min(640px,100%)}#mBtns{flex-direction:row;flex-wrap:wrap}#mBtns .go,#mBtns .ghost{flex:1 1 40%;padding:10px 12px}
+#start{padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}#start h1.big{font-size:28px;margin-top:0}#start .sub{margin-bottom:10px}
+#stM{min-height:calc(100vh - 24px);min-height:calc(100dvh - 24px)}.mm{gap:7px;width:min(460px,100%)}.mmb{padding:7px 16px;gap:1px}.mmb b{font-size:17px}.mmb span{font-size:12px}
+#titleBox{top:6vh}#titleBox p{margin:4px 0 14px}#enter{font-size:18px;padding:11px 44px}
+#spot{inset:80px 0 0 0;padding:8px;gap:10px;flex-direction:row}#spotBox{min-height:0}#spotSide{width:min(300px,44vw);flex:none}#spotSide h2{font-size:18px}#spotActs button{padding-top:9px;padding-bottom:9px}.row{max-width:74px}.lab{max-width:100%}#bMap{bottom:8px;right:max(8px,env(safe-area-inset-right));padding:9px 12px}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
@@ -113,7 +133,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6e7d3;font:16px/1.4 
 <div id="fade"><span id="fadeText"></span></div>
 <div id="title" hidden><canvas id="titleCv" role="img" aria-label="Evening over the town. The five cats and the two dogs sit on the window sill."></canvas><div id="titleBox"><h1>Life with the Cats</h1><p>Bethany, Tanmay, five cats and two dogs</p><button id="enter" type="button">Enter</button></div></div>
 <div id="start" hidden>
-<section id="stM" hidden><h1 class="big">Life with the Cats</h1><p class="sub">Main menu</p><nav class="mm" aria-label="Main menu"><button id="mPlay" class="mmb" type="button"><b>Play</b><span id="mPlaySub">Pick who you are and carry on</span></button><button id="mHow" class="mmb" type="button"><b>How to play</b><span>What there is to do, and how each part works</span></button><button id="mSet" class="mmb" type="button"><b>Settings</b><span>Sound, volume, clock speed, scenes</span></button><button id="mExit" class="mmb" type="button"><b>Exit</b><span>Back to the title screen</span></button></nav></section>
+<section id="stM" hidden><h1 class="big">Life with the Cats</h1><p class="sub">Main menu</p><nav class="mm" aria-label="Main menu"><button id="mPlay" class="mmb" type="button"><b>Play</b><span id="mPlaySub">Pick who you are and carry on</span></button><button id="mHow" class="mmb" type="button"><b>How to play</b><span>What there is to do, and how each part works</span></button><button id="mSet" class="mmb" type="button"><b>Settings</b><span>Sound, volume, clock speed, scenes</span></button><button id="mExit" class="mmb" type="button"><b>Exit</b><span>Back to the title screen</span></button></nav><a id="mBoard" class="mlink" href="board.html" target="_blank" rel="noopener">The game board: how every part works, and where to leave suggestions</a></section>
 <section id="stH" hidden><h1 class="big">How to play</h1><p class="sub">Fifteen short parts. Open the one you need.</p><div id="howBody" class="how"></div><button class="ghost" id="howBack" type="button">Back to the menu</button></section>
 <section id="stS" hidden><h1 class="big">Settings</h1><p class="sub">These are kept on this device.</p><div id="setBody" class="set"></div><button class="ghost" id="setBack" type="button">Back to the menu</button></section>
 <section id="st0" hidden><h1 class="big">Play</h1><p class="sub" id="loginSub">Pick who you are to play.</p>
@@ -132,6 +152,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6e7d3;font:16px/1.4 
 <button class="ghost" id="back" type="button">Back</button><button class="go" id="begin" type="button">Start the day</button></div></div></section>
 </div>
 <button id="bMap" type="button" hidden>Map (M)</button>
+<div id="pad" hidden><button type="button" data-k="arrowup" class="pu" aria-label="Drive up">&#9650;</button><button type="button" data-k="arrowleft" class="pl" aria-label="Drive left">&#9664;</button><button type="button" data-k="arrowright" class="pr" aria-label="Drive right">&#9654;</button><button type="button" data-k="arrowdown" class="pd" aria-label="Drive down">&#9660;</button><button type="button" data-z="0.85" class="zi" aria-label="Zoom in">+</button><button type="button" data-z="1.18" class="zo" aria-label="Zoom out">&minus;</button></div>
+<div id="rot"><div><b>Turn your phone sideways</b><span>Life with the Cats plays with the phone held sideways.</span></div></div>
 <div class="pill" id="hint">Click the floor to walk, or use the arrow keys. Click a cat, Tanmay or the furniture to see what you can do.</div>
 <script src="config.js"></script>
 <script src="bundle.js"></script>
