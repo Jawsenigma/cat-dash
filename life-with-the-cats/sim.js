@@ -1,5 +1,6 @@
 // The rules of a day at home: the clock, her needs, money, the cats, Tanmay, work and rent.
 // Nothing is drawn in here. Every function changes the game state G and returns the text to show.
+import { HISTORY } from './history.js';
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DAYNAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const RENT = 360, CATS = ['simba', 'macy', 'saki', 'floppy', 'cali'];
 export const CATNAME = { simba: 'Simba', macy: 'Macy', saki: 'Saki', floppy: 'Floppy', cali: 'Cali' };
@@ -73,7 +74,7 @@ export function tick(G, mins, o = {}) { const ev = [], a = G.min, b = a + mins, 
   if (G.d.simbaOut && b >= G.d.simbaOut && !o.away) { G.d.simbaOut = 0; ev.push('simbaBack'); }
   if (cross(870) && !his && G.day >= 4 && !G.case && !G.cases.treats && !G.d.caliShut) { G.case = { id: 'treats', day: G.day, state: 'open', obs: [], heard: !o.away, simbaAlibi: G.d.simbaOut > 0, simbaLeft: G.d.simbaLeft }; G.stock.treats = 0; ev.push('caseStart'); }
   if (cross(720) || cross(1020)) ev.push('slot');
-  if (G.order && b >= G.order.at && !G.order.left) { if (o.away && !his) G.order.left = true; else { for (const k of Object.keys(G.order.cart)) G.stock[k] += G.order.cart[k] * SHOP.find(q => q.id === k).add; G.order = null; ev.push('delivery'); } }
+  if (G.order && b >= G.order.at && !G.order.left) { if (o.away && !his) G.order.left = true; else { for (const k of Object.keys(G.order.cart)) G.stock[k] += G.order.cart[k] * SHOP.find(q => q.id === k).add; G.order = null; G.mem.box = Math.min(2, (G.mem.box || 0) + 1); ev.push('delivery'); } }
   if (b >= 1560) ev.push('collapse');
   return ev; }
 const act = (G, who) => { const c = G.d.cat[who], k = c.n < 3 ? 1 : 0.34; c.n++; G.seen[who] = G.day; return k; };
@@ -123,13 +124,17 @@ export function catAct(G, who, a) {
   if (a === 'ice') { if (G.stock.ice < 1) return { text: 'There is no ice cream in the freezer.', t: 0 }; G.stock.ice--; note(G, 'saki:ice'); gain(G, 'saki', 6, act(G, 'saki')); return { text: 'She licks the spoon clean, slowly, then cleans her whiskers.', t: 5 }; }
   if (a === 'treat' && G.stock.treats < 1) return { text: 'The treat bag is empty.', t: 0 };
   if (G.trust[who] < 25 && a !== 'treat') return { text: CATNAME[who] + ' gets up and moves away before you reach ' + (who === 'simba' || who === 'floppy' ? 'him' : 'her') + '.', t: 2 };
-  const L = LINES[a], k = act(G, who); let [v, text] = L[who]; note(G, who + ':' + (a === 'pet' || a === 'brush' ? 'coat' : a));
-  if (a === 'treat') { G.stock.treats--; if (who === 'macy' || who === 'saki') { G.d.macyTreats++; if (G.d.macyTreats >= 3) text += ' That is her third today. The vet put her on a diet in the spring.'; } }
+  const L = LINES[a], k = act(G, who); let [v, text] = L[who], tn = ''; note(G, who + ':' + (a === 'pet' || a === 'brush' ? 'coat' : a));
+  if (a === 'treat') { G.stock.treats--; if (who === 'macy' || who === 'saki') { G.d.macyTreats++; if (G.d.macyTreats >= 3) { text += ' That is her third today. The vet put her on a diet in the spring.'; tn = nudge(G, 'macy', -1); } } }
   if (a === 'hold' && who === 'simba') { if (G.d.cat.simba.held++) { v = -3; text = 'He twists out of your arms before you have him. He has had his minute for today.'; } }
-  if (a === 'tease' && who === 'saki') G.d.sakiLeft = true;
-  gain(G, who, v, k); return { text, t: L.t, moved: a === 'tease' && who === 'saki' ? 'saki' : a === 'hold' && who === 'simba' ? 'simba' : null }; }
-export function simbaDoor(G, yes) { if (yes) { gain(G, 'simba', 5); G.d.simbaOut = G.min + 140 + (G.day * 37) % 50; G.d.simbaLeft = G.min; G.npc.simbaOut = (G.npc.simbaOut || 0) + 1; G.d.cat.simba.n++; G.seen.simba = G.day; note(G, 'simba:out'); return { text: 'He is out before the door is fully open.', t: 2 }; }
-  if (!G.d.simbaAsked) { G.d.simbaAsked = true; gain(G, 'simba', -1); } return { text: 'He stays where he is and keeps looking at the handle.', t: 1 }; }
+  if (a === 'tease' && who === 'saki') { G.d.sakiLeft = true; tn = nudge(G, 'saki', -2); }
+  if (a === 'hold' && who === 'saki') { if (traitLv(G, 'saki') === 1) { v = 3; text = 'She lets you lift her and stays for a slow count of ten before she wants down.'; } else tn = nudge(G, 'saki', -1); }
+  if (a === 'wand' && who === 'cali') tn = nudge(G, 'cali', 1);
+  gain(G, who, v, k); if (a === 'brush') (G.mem.brush = G.mem.brush || {})[who] = G.day; if ((a === 'wand' || a === 'tease') && G.min % 1440 >= 1080) G.mem.playedEve = G.day;
+  if (v > 0 && SK_OF[a]) G.trust[who] = cl(G.trust[who] + Math.min(2, skillLv(G, SK_OF[a])));
+  return { text: text + catGot(G, who, a) + skillUp(G, a) + tn, t: L.t, moved: a === 'tease' && who === 'saki' ? 'saki' : a === 'hold' && who === 'simba' ? 'simba' : null }; }
+export function simbaDoor(G, yes, quiet) { if (yes) { gain(G, 'simba', 5); G.d.simbaOut = G.min + 140 + (G.day * 37) % 50; G.d.simbaLeft = G.min; G.npc.simbaOut = (G.npc.simbaOut || 0) + 1; G.d.cat.simba.n++; G.seen.simba = G.day; note(G, 'simba:out'); return { text: 'He is out before the door is fully open.' + (quiet ? '' : nudge(G, 'simba', 1)), t: 2 }; }
+  let more = ''; if (!G.d.simbaAsked) { G.d.simbaAsked = true; gain(G, 'simba', -1); more = nudge(G, 'simba', -1); } return { text: 'He stays where he is and keeps looking at the handle.' + more, t: 1 }; }
 export function feed(G) { const m = G.min % 1440, am = m < 720, pm = m >= 960;
   if (!am && !pm) return { text: G.d.fedAM ? 'They were fed this morning. The next feed is after four.' : 'It is past noon. The morning feed is missed, and the next one is after four.', t: 0 };
   if ((am && G.d.fedAM) || (pm && G.d.fedPM)) return { text: 'The bowls still have food in them.', t: 0 };
@@ -164,7 +169,7 @@ export function note(G, k) { if (FACTS[k] && !G.notes.includes(k)) { G.notes.pus
 
 // ---------- the first case: the treat bag ----------
 const OBS = {
-  bag: G => 'The treat bag is on the floor by the bookshelf, empty. One bottom corner is chewed through. It was on the top shelf ' + (G.case.heard ? 'until half past two. You heard it fall.' : 'when you left for work.'),
+  bag: G => 'The treat bag is on the floor by the bookshelf, empty. One bottom corner is chewed through. ' + (G.case.night ? 'It went on the top shelf at ten past six. The robot logged a sound near the bookshelf at half past two in the night.' : 'It was on the top shelf ' + (G.case.heard ? 'until half past two. You heard it fall.' : 'when you left for work.')),
   top: () => 'The top shelf is dusty. There is one line of paw prints in the dust, small ones, and a few short hairs, black and orange.',
   behind: () => 'The books on the top shelf are pushed to one side. In the gap behind them is a lizard\'s tail, with no lizard.',
   lizard: () => 'A small brown lizard is flat against the wall above the bookshelf. It has no tail.',
@@ -172,7 +177,7 @@ const OBS = {
   cali: () => 'There is grey dust on her front paws and her chest. She keeps looking at the wall above the bookshelf.',
   saki: () => 'Her coat is clean and shining. The cushion under her is warm.',
   floppy: () => 'He has a cobweb on one ear and long grey fluff on his back, the kind from under the bed.',
-  simba: G => G.case.simbaAlibi ? 'There is a leaf on his tail. You let him out at ' + clock(G.case.simbaLeft) + ' and he was still outside at half past two.' : 'His paws are clean and dry. He was indoors all afternoon.' };
+  simba: G => G.case.night ? 'His paws are clean and dry. He was indoors all night.' : G.case.simbaAlibi ? 'There is a leaf on his tail. You let him out at ' + clock(G.case.simbaLeft) + ' and he was still outside at half past two.' : 'His paws are clean and dry. He was indoors all afternoon.' };
 export const OBS_PLACE = { bag: 'Floor by the bookshelf', top: 'Top shelf', behind: 'Behind the books', lizard: 'Wall above the bookshelf', macy: 'Macy', cali: 'Cali', saki: 'Saki', floppy: 'Floppy', simba: 'Simba' };
 export function caseLook(G, k) { const c = G.case; if (!c || c.state !== 'open') return null; const text = OBS[k](G); if (!c.obs.find(o => o.k === k)) { c.obs.push({ k, day: G.day, min: G.min, text }); G.noteNew = true; } return { text, t: k === 'top' || k === 'behind' ? 5 : 2 }; }
 export const CASE_Q = [['Who was up on the top shelf?', CATS.map(c => [c, CATNAME[c]])], ['Who ate the treats?', CATS.map(c => [c, CATNAME[c]])], ['Why did the first cat go up there?', [['treats', 'For the treats'], ['lizard', 'After a lizard'], ['warm', 'To sleep in the warm'], ['away', 'To get away from another cat']]]];
@@ -380,8 +385,15 @@ export function giveNotice(G, career) { if (career === G.career) return 'That is
 export function dressCat(G, who, col) { G.acc = G.acc || {}; const first = !G.acc[who]; G.acc[who] = col; if (first) gain(G, who, who === 'saki' ? 3 : who === 'simba' ? -1 : 1); return { simba: 'He has it off and under the sofa within the hour. You put it back on.', macy: 'She tries to eat the end of it.', saki: 'She holds her chin up while you tie it and goes to sit where everyone can see.', floppy: 'He lets you tie it and does not seem to know it is there.', cali: 'She walks backwards across the room to get away from it, then forgets.' }[who]; }
 
 // ---- the weekly episode: what happened in it becomes a fact in the game ----
-const EPISODES = { 'EP4-WORKDAY': ['In episode 4 Cali went to work in the bag. She now waits by your bag in the morning.', G => gain(G, 'cali', 3)], 'EP5-VACUUM': ['In episode 5 the vacuum came out. Saki has not forgiven it, or you.', G => { gain(G, 'saki', -2); gain(G, 'floppy', 2); }] };
-export function episode(G, code) { const k = String(code || '').trim().toUpperCase(), e = EPISODES[k]; if (!e) return 'That is not an episode code.'; G.eps = G.eps || []; if (G.eps.includes(k)) return 'That episode is already in the game.'; G.eps.push(k); e[1](G); return e[0]; }
+// ---------- the series: an episode's code makes what happened in it true in the game (the list itself is in history.js) ----------
+const EP_DO = { ep4: G => { gain(G, 'cali', 3); },
+  ep5: G => { gain(G, 'cali', 3); gain(G, 'saki', 2); G.robot = true;
+    if (!G.case && !G.cases.treats) { G.case = { id: 'treats', day: G.day, state: 'open', obs: [], heard: false, night: true, simbaAlibi: false, simbaLeft: 0 }; G.stock.treats = 0; return ' The treat bag is on the floor by the bookshelf. Look round the shelf and at each cat, then answer in the notebook.'; }
+    return G.case && G.case.state === 'open' ? ' The bag from the episode is the one on your floor now.' : ' You have already answered for that bag.'; } };
+const epOf = k => HISTORY.find(h => h.code === k || (h.also || []).includes(k));
+export const episodesIn = G => HISTORY.filter(h => (G.eps || []).some(k => epOf(k) === h));
+export function episode(G, code) { const k = String(code || '').trim().toUpperCase(), h = epOf(k); if (!h) return 'That is not an episode code.'; G.eps = G.eps || []; if (episodesIn(G).includes(h)) return 'That episode is already in the game.';
+  G.eps.push(h.code); const more = EP_DO[h.id] ? EP_DO[h.id](G) || '' : ''; return 'Episode ' + h.n + ' is in the game. ' + h.game.split(' If you have not')[0] + more; }
 
 // ---- the TV ----
 const SHOWS = [['lizards', 'a documentary about lizards', ' Cali sits a foot from the screen for all of it.'], ['cricket', 'the cricket highlights', ' Somebody is out. Neither of you saw how.'], ['cooking', 'a cooking contest', ' Macy watches the pan the whole time.'], ['space', 'an old space cartoon', ' The rocket is on strings. You can see them.'], ['mystery', 'a detective series', ' You guess the wrong person.']];
@@ -486,3 +498,83 @@ export function spotAct(G, place, key) { const sp = SPOTS[place], a = sp && sp.a
     case 'meeting': if (G.d.meeting) { extra.t = 2; text = 'Today\'s meeting is over. The chairs are stacked.'; } else { G.d.meeting = true; fr(G, 'petrov', 3); known('petrov', 1); G.sleep = cl(G.sleep - 5); text = 'An hour on the bin collection and the park trumpet. You put your hand up once. Ms Petrov writes it down.'; } break;
     case 'office': if (!G.mayor) { extra.t = 0; text = 'The mayor\'s office is locked. Ms Petrov has the key in her drawer.'; } else if (G.d.office) { extra.t = 0; text = 'You have held office hours today. The queue has gone home.'; } else { G.d.office = true; cash(G, 10, 'Office hours'); known('', 1); text = 'Four people come in about the bins and one about a goat. You sign things for an hour. The town pays you $10.'; } break; }
   return rise(G, Object.assign({ t: a[2], text }, extra)); }
+
+
+// ---------- more life with the cats: what each one wants, more to do with them, tricks, and what you get better at ----------
+const blockOf = G => Math.floor((G.min % 1440) / 120), brushedAgo = (G, c) => G.day - (((G.mem.brush || {})[c]) || 0), HE = c => c === 'simba' || c === 'floppy';
+// what a thought bubble over a cat can show, in words (the board lists these)
+export const CATWANT = { food: 'Food, in the hours before a feed', door: 'To be let out', play: 'A chase: the wand or the laser dot', birds: 'The window, to watch the birds', brush: 'A brush, after two days without one', blink: 'A slow blink from across the room', lap: 'A lap', box: 'The cardboard box from a delivery' };
+// One want at a time, decided by who the cat is and the time of day. It goes away for two hours once it is met.
+export function catWant(G, c) { const m = G.min % 1440; if (((G.d.cw || {})[c]) === blockOf(G) || G.trust[c] < 25) return null;
+  if ((G.mem.box || 0) > 0 && (c === 'floppy' || c === 'cali')) return 'box';
+  if (c === 'macy') return (m >= 360 && m < 720 && !G.d.fedAM) || (m >= 900 && !G.d.fedPM) ? 'food' : m >= 1080 ? 'lap' : null;
+  if (c === 'simba') return m >= 1020 && !G.d.simbaLeft ? 'door' : m >= 420 && m < 660 ? 'play' : null;
+  if (c === 'cali') return m >= 780 && m < 1020 ? 'birds' : m >= 420 && m < 600 ? 'play' : null;
+  if (c === 'saki') return brushedAgo(G, c) >= 2 && m >= 600 && m < 900 ? 'brush' : m >= 1080 && !G.d.sakiLeft ? 'blink' : null;
+  if (c === 'floppy') return brushedAgo(G, c) >= 2 && m >= 600 && m < 900 ? 'brush' : m >= (traitLv(G, c) === 3 ? 840 : 1020) ? 'lap' : null; return null; }
+const WANT_BY = { wand: 'play', laser: 'play', tease: 'play', birds: 'birds', brush: 'brush', blink: 'blink', lap: 'lap', pet: 'lap' };
+function catGot(G, c, a) { const w = catWant(G, c); if (!w || WANT_BY[a] !== w) return ''; (G.d.cw = G.d.cw || {})[c] = blockOf(G); G.trust[c] = cl(G.trust[c] + 3); return ' That was what ' + (HE(c) ? 'he' : 'she') + ' had been asking for.'; }
+// three things you get better at by doing them. Each level adds a little to what that kind of action is worth.
+export const SKILLS = { groom: 'Grooming', play: 'Play', train: 'Training' }, SKILL_LV = ['New to it', 'Getting the hang of it', 'Practised', 'Expert'], SKILL_FROM = { groom: 'brushing and trimming claws', play: 'the wand, the laser dot and teasing', train: 'trick lessons' };
+const SK_OF = { brush: 'groom', nails: 'groom', wand: 'play', laser: 'play', tease: 'play', trick: 'train' };
+export const skillLv = (G, k) => Math.min(3, Math.floor((((G.skill || {})[k]) || 0) / 6));
+function skillUp(G, a) { const k = SK_OF[a]; if (!k) return ''; G.skill = G.skill || {}; const b = skillLv(G, k); G.skill[k] = (G.skill[k] || 0) + 1; const n = skillLv(G, k); return n > b ? ' Your ' + SKILLS[k].toLowerCase() + ' is better: ' + SKILL_LV[n].toLowerCase() + '.' : ''; }
+Object.assign(FACTS, { 'simba:laser': 'Chases the laser dot flat out and cannot take a corner.', 'macy:nails': 'Her claws grow round into hooks unless they are trimmed.', 'saki:blink': 'Answers a slow blink with a slower one.', 'saki:lap': 'Sits beside you with one paw against your leg, never on you, until she knows you well.', 'floppy:lap': 'Goes slack across a lap and snores.', 'floppy:laser': 'Traps the laser dot under his paws and looks underneath for it.', 'cali:birds': 'Chatters at birds through the window, jaw going.', 'cali:laser': 'Waits until the dot stops moving before she jumps.' });
+const MORE = {
+  lap: { t: 30, simba: [2, 'He stands on your legs, turns round twice and leaves for the door.'], macy: [5, 'She fits on your lap with some left over on the cushion. Your legs go numb at about twenty minutes.'], saki: [6, 'She gets onto your lap, sits upright and stays like that. You do not move.'], floppy: [7, 'He goes slack across both knees and starts to snore.'], cali: [3, 'She stays four minutes, ears turning at every sound from the window, then goes.'] },
+  laser: { t: 15, simba: [6, 'He goes after it flat out and slides into the skirting board on the turn.'], macy: [3, 'She follows it with her head from where she is lying. Once, she puts a paw out.'], saki: [1, 'She watches the dot, then looks at your hand.'], floppy: [4, 'He traps it under both paws and looks underneath. It is on top of his paw now.'], cali: [7, 'She waits behind the chair leg until it stops moving, then lands on it.'] },
+  blink: { t: 2, simba: [0, 'He is looking at the door.'], macy: [1, 'She blinks, then looks at the cupboard.'], saki: [4, 'She blinks back, slower than you did.'], floppy: [1, 'His eyes were already closed.'], cali: [2, 'She holds your eye for a second, then goes back to watching the shelf.'] },
+  nails: { t: 15, simba: [1, 'Two paws, and then he is at the door again. The other two can wait.'], macy: [4, 'Hers have grown round into hooks. With them short she stops catching on the rug.'], saki: [1, 'She lets you do the front ones and walks off with the back ones untouched.'], floppy: [3, 'He sleeps through all four paws.'], cali: [2, 'She watches the clippers the whole time and puts up with it.'] },
+  birds: { t: 20, simba: [3, 'He watches a pigeon for a minute and then looks at the door instead.'], macy: [2, 'She gets her front half onto the sill and watches from there.'], saki: [4, 'She sits upright at the far end of the sill and does not move for the whole twenty minutes.'], floppy: [2, 'He lies on the sill with his back to the glass.'], cali: [6, 'She chatters at a sparrow, jaw going, tail flat on the sill.'] } };
+// the extra things to do with a cat, with how long each takes (the panel and the board both read this)
+export const CAT_MORE = [['lap', 'Lap time on the sofa', 30], ['laser', 'Laser dot', 15], ['blink', 'Slow blink', 2], ['nails', 'Trim claws', 15], ['birds', 'Watch the birds together', 20], ['trick', 'Trick lesson', 15]];
+export function catMore(G, who, a) { const he = HE(who), m = G.min % 1440;
+  if (a === 'trick') return trick(G, who);
+  if (G.trust[who] < 25 && a !== 'blink') return { text: CATNAME[who] + ' gets up and moves away before you reach ' + (he ? 'him' : 'her') + '.', t: 2 };
+  if (a === 'birds' && (m < 390 || m >= 1050)) return { text: 'It is dark out. There is nothing at the window to watch.', t: 0 };
+  if (a === 'blink') { G.d.blink = G.d.blink || {}; if (G.d.blink[who]) return { text: CATNAME[who] + ' looks at you, then away. Once a day is plenty.', t: 2 }; G.d.blink[who] = true; }
+  if (a === 'nails') { G.mem.trim = G.mem.trim || {}; if (G.day - (G.mem.trim[who] || -9) < 6) return { text: (he ? 'His' : 'Her') + ' claws are still short from last time.', t: 0 };
+    if (G.trust[who] < 45 && skillLv(G, 'groom') < 2) { gain(G, who, -2); return { text: (he ? 'He' : 'She') + ' pulls the paw back every time the clippers come near. You get one claw done.' + skillUp(G, 'nails'), t: 10, show: 'shy' }; } G.mem.trim[who] = G.day; }
+  let [v, text] = MORE[a][who], show; const k = act(G, who);
+  if (a === 'lap' && who === 'saki' && G.trust.saki < 70) { v = 2; show = 'beside'; text = 'She sits beside you, not on you, with one paw against your leg.'; }
+  if (a === 'lap') G.sleep = cl(G.sleep + 3); if (a === 'laser' && m >= 1080) G.mem.playedEve = G.day;
+  let tn = ''; if (a === 'blink' && who === 'saki') tn = nudge(G, 'saki', 1); if (a === 'laser' && who === 'cali') tn = nudge(G, 'cali', 1); if (a === 'lap' && who === 'floppy') { if (traitLv(G, 'floppy') === 3) v += 2; tn = nudge(G, 'floppy', -1); }
+  note(G, who + ':' + a); gain(G, who, v, k); if (v > 0 && SK_OF[a]) G.trust[who] = cl(G.trust[who] + Math.min(2, skillLv(G, SK_OF[a])));
+  return { text: text + catGot(G, who, a) + skillUp(G, a) + tn, t: MORE[a].t, show }; }
+// the box that comes with a delivery: one go, and most of them get something out of it
+export function catBox(G) { if (!((G.mem.box || 0) > 0)) return { text: 'There is no box. One comes with every grocery delivery.', t: 0 }; G.mem.box--;
+  for (const [c, v] of [['floppy', 5], ['cali', 3], ['macy', 2], ['simba', 1]]) { gain(G, c, v); G.seen[c] = G.day; (G.d.cw = G.d.cw || {})[c] = blockOf(G); }
+  return { text: 'Floppy is in it before it is flat on the floor. Cali sits on one flap. Macy tries to get in beside him and the side folds. Saki watches from the armchair.', t: 5 }; }
+// one trick each, the one that suits the cat. A lesson a day, paid in treats (Saki is paid in ice cream).
+export const TRICKS = { cali: ['Up', 'jumps to the top of the cat tree when you point', 3], simba: ['Come', 'comes when you call his name, even from the garden', 4], macy: ['Sit', 'sits and waits before her bowl goes down', 3], floppy: ['Flop', 'falls onto his side when you say the word', 2], saki: ['Touch', 'touches your hand with her nose', 5] };
+const LESSON = { cali: ['You tap the top platform. She looks at your finger, then at the treat, and climbs up the long way.', 'She goes up in two jumps when you point, and waits there with the treat hand in view.'],
+  simba: ['You call him from the kitchen with a treat. He comes for the treat.', 'You call from the bedroom, out of sight. He arrives at a run and overshoots the door.', 'You call him from the garden step. He comes in off the fence.'],
+  macy: ['You hold the treat above her nose. She stands up on her back legs for it instead.', 'Her back end goes down for about a second. She gets the treat in that second.'],
+  floppy: ['You say "flop". He was already lying down.'],
+  saki: ['You hold out two fingers, with the spoon behind them. She looks at the spoon.', 'She leans in and stops a whisker short of your hand.', 'Her nose touches your knuckle, once, cold. She takes a step back afterwards.', 'She touches your fingers and waits for the spoon.'] };
+const LEARNED = { cali: 'You point, and she is on the top platform before your arm is down. She knows it now.', simba: 'You call once from the front door and he comes in from next door\'s garden. He knows it now.', macy: 'She sits, shaking slightly, eyes on the treat, until you say so. She knows it now.', floppy: 'You say it while he is standing, and he tips onto his side like a dropped cushion. He knows it now.', saki: 'You hold out your hand from across the room and she walks over and puts her nose on it. She knows it now.' };
+const SHOW = { cali: 'You point. Cali is at the top of the tree, looking down at Macy.', simba: 'You say his name. He trots over, checks your hand and goes back to the door.', macy: 'Macy sits before the treat is out of the bag.', floppy: 'You say the word. Floppy falls over and stays there.', saki: 'You hold out two fingers. Saki crosses the room to touch them.' };
+export const trickOf = (G, c) => { const n = ((G.tricks || {})[c]) || 0, need = TRICKS[c][2]; return { name: TRICKS[c][0], n: Math.min(n, need), need, done: n >= need }; };
+export function trick(G, who) { const st = trickOf(G, who), he = HE(who); G.d.trick = G.d.trick || {};
+  if (G.trust[who] < 40) return { text: CATNAME[who] + ' is not ready to take lessons from you yet.', t: 0 };
+  if (st.done) { if (G.d.trick[who]) return { text: CATNAME[who] + ' has shown it once today and will not do it twice.', t: 0 }; G.d.trick[who] = true; gain(G, who, 2, act(G, who)); return { text: SHOW[who], t: 5, show: 'show' }; }
+  if (G.d.trick[who]) return { text: CATNAME[who] + ' has had a lesson today. ' + (he ? 'He' : 'She') + ' walks off when you start again.', t: 0 };
+  if (who === 'saki') { if (G.stock.ice < 1) return { text: 'Saki does not work for cat treats, and there is no ice cream in the freezer.', t: 0 }; G.stock.ice--; }
+  else { if (G.stock.treats < 1) return { text: 'The treat bag is empty, and a lesson needs one.', t: 0 }; G.stock.treats--; }
+  G.d.trick[who] = true; G.tricks = G.tricks || {}; G.tricks[who] = Math.min(st.need, (G.tricks[who] || 0) + (skillLv(G, 'train') >= 2 ? 2 : 1)); const now = trickOf(G, who); gain(G, who, 2, act(G, who));
+  return { text: (now.done ? LEARNED[who] : LESSON[who][Math.min(LESSON[who].length - 1, now.n - 1)] + ' Lesson ' + now.n + ' of ' + now.need + '.') + skillUp(G, 'trick') + (who === 'macy' ? nudge(G, 'macy', 1) : ''), t: 15, show: now.done ? 'learned' : 'lesson' }; }
+
+
+// ---------- traits: two per cat, written in the notebook. The first one eases or grows with how that cat is treated. ----------
+export const TRAITS = { roamer: ['Roamer', 'Wants to be on the other side of every door.'], bold: ['Bold', 'Goes towards whatever is new or loud.'], food: ['Food-driven', 'Will do nearly anything where food is involved.'], clumsy: ['Clumsy', 'Misjudges jumps and gets her claws caught.'],
+  wary: ['Wary', 'Keeps her distance until she has decided about something.'], particular: ['Particular', 'Has rules about what she eats and how she is touched.'], lap: ['Lap cat', 'Would rather be on someone than near them.'], placid: ['Placid', 'Very little bothers him.'], hunter: ['Hunter', 'Stalks, waits and pounces, on toys and on what is on the counter.'], climber: ['Climber', 'Goes up: the shelf, the tree, the counter.'] };
+export const CAT_TRAITS = { simba: ['roamer', 'bold'], macy: ['food', 'clumsy'], saki: ['wary', 'particular'], floppy: ['lap', 'placid'], cali: ['hunter', 'climber'] };
+// what eases and what grows each cat's first trait, and what that changes (the board lists these; each line matches a rule in this file or in stories.js)
+export const TRAIT_MOVES = { simba: ['Letting him out when he asks at the door', 'Telling him "not now"'], macy: ['Trick lessons, and taking back food she has grabbed', 'A third treat in a day, and food she is allowed to keep off the floor'], saki: ['Slow blinks, and stepping back to give her room', 'Teasing her, picking her up, pulling her out from under the bed'], floppy: ['Nothing eases it', 'Lap time'], cali: ['The wand toy and the laser dot', 'Being left to hunt under the cooker'] };
+export const TRAIT_EFFECT = { simba: ['He stops bolting out of the front door, and stays on the sofa when the doorbell goes', 'He bolts every other evening and goes out through any gap in the door'], macy: ['Nothing changes yet', 'Food she has grabbed is swallowed before you can take it'], saki: ['She lets you pick her up, takes food from your hand and stays in sight of a visitor', 'She waits until you have left the room, and stays at the back under the bed'], floppy: ['It does not ease', 'He asks for a lap from 2 pm, and lap time is worth more'], cali: ['No more cups pushed off the counter, and she gives up on what is under the cooker', 'A cup goes off the counter every other day'] };
+const SHIFT = { roamer: ['wants out less than he did', 'wants out more than he did'], food: ['is a little less ruled by food than she was', 'is more ruled by food than she was'], wary: ['is less wary of you than she was', 'is more wary of you than she was'], lap: ['looks for a lap less than he did', 'looks for a lap more than he did'], hunter: ['hunts round the flat less than she did', 'hunts round the flat more than she did'] };
+// 1 eased, 2 as she or he came, 3 stronger
+export const traitLv = (G, c) => { const n = ((G.tc || {})[c]) || 0; return n >= 4 ? 1 : n <= -4 ? 3 : 2; };
+export const traitLine = (G, c) => { const [a, b] = CAT_TRAITS[c], lv = traitLv(G, c); return TRAITS[a][0] + (lv === 1 ? ' (easing)' : lv === 3 ? ' (stronger)' : '') + ', ' + TRAITS[b][0].toLowerCase(); };
+// d above zero eases the trait, below zero feeds it. Says so in a sentence when the level changes.
+export function nudge(G, c, d) { G.tc = G.tc || {}; const b = traitLv(G, c); G.tc[c] = Math.max(-8, Math.min(8, (G.tc[c] || 0) + d)); const n = traitLv(G, c); return n === b ? '' : ' ' + CATNAME[c] + ' ' + SHIFT[CAT_TRAITS[c][0]][n < b ? 0 : 1] + '.'; }

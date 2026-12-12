@@ -228,3 +228,72 @@ export function play(id, o, done) { const box = document.getElementById('act'), 
   draw = o.person || PP.person; const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); box.hidden = true; box.onclick = null; done(); }, frame = now => { const t = (now - t0) / 1000; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); try { SCENES[id](g, t, o); } catch (e) { return end(); } if (now - t0 > dur) return end(); raf = requestAnimationFrame(frame); };
   setTimeout(() => { box.onclick = end; }, 350); raf = requestAnimationFrame(frame); }
 export const _draw = (id, g, t, o) => SCENES[id](g, t, o);
+
+// ---- more with the cats: lap time, the laser dot, a slow blink, claws, the birds, a trick each, the box ----
+const me2 = o => o.his ? 'tanmay' : 'bethany';
+const zzz = (g, t, x, y) => { g.fillStyle = OL; g.font = '700 38px system-ui, sans-serif'; for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i / 3) % 1; g.globalAlpha = 1 - u; g.fillText('z', x + i * 24 + u * 18, y - u * 90 - i * 16); } g.globalAlpha = 1; };
+const bird = (g, x, y, i) => { g.strokeStyle = OL; g.lineWidth = 4; g.fillStyle = ['#7fb7e6', '#e98f7f', '#f2d16b'][i % 3]; g.beginPath(); g.ellipse(x, y, 22, 15, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(x - 18, y - 11, 10, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - 27, y - 13); g.lineTo(x - 40, y - 9); g.lineTo(x - 27, y - 5); g.closePath(); g.fillStyle = '#f2a23a'; g.fill(); g.stroke(); g.beginPath(); g.arc(x - 20, y - 13, 2.4, 0, 7); g.fillStyle = OL; g.fill(); };
+const nib = (g, x, y) => { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fillStyle = '#8a5a3a'; g.fill(); g.strokeStyle = OL; g.lineWidth = 4; g.stroke(); };
+const hand = (h, dx, dy) => h && h.hr ? h.hr : [dx, dy];
+const MORE_SC = {
+  // on the sofa with a cat on her knees. Each of the five does it differently.
+  lap(g, t, o) { const who = o.cat, P = me2(o), px = 520, Y = 540; room(g); sofa(g); draw(g, P, px, 800, 0.6, { noShadow: true, eyes: 'happy', look: 0.2 }); sofa(g, true); shins(g, P, px, 692, 524, {});
+    if (who === 'floppy') { C.cat(g, who, px + 6, Y, 0.56, { pose: 'flat', noShadow: true, eyes: 'sleep', t }); zzz(g, t, px + 120, 420); }
+    else if (who === 'macy') { C.cat(g, who, px, Y - 8, 0.48, { pose: 'sit', noShadow: true, eyes: 'happy', t }); hearts(g, t, px + 150, 330); }
+    else if (who === 'saki') { if (o.show === 'beside') C.cat(g, who, 770, 548, 0.5, { pose: 'sit', flip: true, noShadow: true, eyes: 'half', look: [-0.6, 0], t }); else { C.cat(g, who, px, Y - 8, 0.42, { pose: 'sit', noShadow: true, eyes: t > 1.6 ? 'sleep' : 'half', t }); if (t > 1.6) hearts(g, t, px + 150, 330); } }
+    else { const a = who === 'simba' ? 1.2 : 2.0, u = ramp(t, a, a + 1.2); if (u <= 0) C.cat(g, who, px, Y - 8, 0.42, { pose: 'sit', noShadow: true, eyes: 'open', look: [0.8, -0.1], t }); else C.cat(g, who, px + 90 + u * 560, u < 0.25 ? Y + (u / 0.25) * 160 : 700, 0.5, { pose: 'quad', run: t * 3, noShadow: true, eyes: 'open', t }); } },
+  // a red dot on the floor, from a pointer in her hand
+  laser(g, t, o) { const who = o.cat, P = me2(o), at = s => [700 + Math.sin(s * 2.3) * 330, 672 + Math.sin(s * 5.1) * 18]; room(g, false, true); let [dx, dy] = at(t);
+    const h = draw(g, P, 190, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', armR: [1.0, 0.2] }), [hx, hy] = hand(h, 330, 440); rr(g, hx - 6, hy - 9, 44, 16, 6, '#5c6b6e', 4);
+    if (who === 'simba') { const s = t - 0.22, [lx] = at(s), right = Math.cos(s * 2.3) > 0; C.cat(g, who, lx + (right ? -150 : 150), 700, 0.6, { pose: 'quad', run: t * 3.6, flip: !right, noShadow: true, eyes: 'wide', t }); }
+    else if (who === 'cali') { const T0 = 2.2; if (t >= T0) [dx, dy] = at(T0); const u = ramp(t, T0, T0 + 0.5), x0 = 1120, x = x0 + (dx + 60 - x0) * u; C.cat(g, who, x, 700 - Math.sin(u * Math.PI) * 130, 0.56, { pose: u > 0 && u < 1 ? 'stand' : 'crouch', flip: true, noShadow: true, eyes: 'wide', t }); rr(g, 1010, 330, 150, 26, 8, '#8a5a3a'); for (const x2 of [1024, 1132]) rr(g, x2, 356, 16, 344, 5, '#8a5a3a', 4); }
+    else if (who === 'macy') C.cat(g, who, 860, 700, 0.66, { pose: 'flat', flip: true, noShadow: true, eyes: 'open', look: [(dx - 860) / 420, 0.4], t });
+    else if (who === 'saki') C.cat(g, who, 900, 700, 0.58, { pose: 'sit', flip: true, noShadow: true, eyes: 'half', look: t < 1.7 ? [(dx - 900) / 420, 0.5] : [-0.9, -0.2], t });
+    else { if (t > 1.7) { dx = 742; dy = 668; } C.cat(g, who, 830, 700, 0.66, { pose: 'flat', flip: true, noShadow: true, eyes: t > 1.7 ? 'wide' : 'open', look: [(dx - 830) / 300, 0.5], t }); }
+    g.strokeStyle = 'rgba(255,60,60,0.22)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx + 38, hy); g.lineTo(dx, dy); g.stroke(); g.fillStyle = 'rgba(255,60,60,0.3)'; g.beginPath(); g.arc(dx, dy, 22, 0, 7); g.fill(); g.fillStyle = '#ff2d2d'; g.beginPath(); g.arc(dx, dy, 9, 0, 7); g.fill(); },
+  // she closes her eyes slowly; what the cat does with that
+  blink(g, t, o) { const who = o.cat, P = me2(o), cb = t > 1.7 && t < 2.9; room(g); draw(g, P, 330, 700, 0.62, { noShadow: true, look: 0.7, eyes: t > 0.4 && t < 1.5 ? 'closed' : 'normal', mouth: 'smile' });
+    const p = { pose: 'sit', noShadow: true, t, flip: true, eyes: 'open' };
+    if (who === 'saki') p.eyes = cb ? 'sleep' : 'half'; else if (who === 'simba') { p.flip = false; p.look = [0.9, 0]; } else if (who === 'macy') { p.eyes = t > 1.7 && t < 2.0 ? 'sleep' : 'open'; if (t > 2.0) { p.flip = false; p.look = [0.9, -0.3]; } } else if (who === 'floppy') { p.pose = 'flat'; p.eyes = 'sleep'; } else { p.eyes = cb ? 'half' : 'open'; if (t > 2.6) { p.flip = false; p.look = [0.8, -0.5]; } }
+    C.cat(g, who, 860, 700, 0.9, p); if (who === 'saki' && t > 2.3) L.heart(g, 740, 360 - (t - 2.3) * 70, 34, '#ff5d8f', 0); if (who === 'floppy') zzz(g, t, 960, 540); },
+  // clippers, and a cat that either puts up with it or does not
+  nails(g, t, o) { const who = o.cat, P = me2(o), shy = o.show === 'shy', bk = shy ? ramp(t, 0.9, 1.3) : 0, top = 548; room(g);
+    const h = draw(g, P, 360, 700, 0.6, { noShadow: true, look: 0.7, eyes: shy && t > 1 ? 'wide' : 'normal', armR: [0.75, 0.15] }), [hx, hy] = hand(h, 500, 500), flat = who === 'floppy' && !shy;
+    for (const x of [hx + 90, hx + 500]) rr(g, x, top + 20, 18, 700 - top - 20, 5, '#8a5a3a', 4); rr(g, hx + 56, top, 500, 26, 8, '#a8714a');
+    C.cat(g, who, hx + (flat ? 250 : 156) + bk * 170, top + 2, 0.62, { pose: who === 'floppy' && !shy ? 'flat' : 'sit', flip: true, noShadow: true, t, eyes: shy ? (bk > 0 ? 'angry' : 'wide') : who === 'floppy' ? 'sleep' : who === 'cali' ? 'half' : 'open', look: shy ? [-0.7, 0] : [-0.5, 0.4], tilt: -0.1 * bk });
+    const sn = Math.abs(Math.sin(t * 6)) * 0.45; g.save(); g.translate(hx + 30, hy + 4); for (const sd of [-1, 1]) { g.save(); g.rotate(sd * (0.12 + sn)); rr(g, 0, -5, 58, 10, 5, '#c9d3d6', 4); g.restore(); } g.restore();
+    if (!shy) { for (let i = 0; i < 3; i++) { const u = (t * 0.9 + i / 3) % 1; g.beginPath(); g.arc(hx + 92 + i * 10, hy + 8 + u * (top - hy - 12), 4.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = OL; g.lineWidth = 2; g.stroke(); } if (who === 'floppy') zzz(g, t, hx + 360, top - 110); } },
+  // the window, the feeder outside, and the cat on the sill
+  birds(g, t, o) { const who = o.cat, P = me2(o); g.fillStyle = '#f6e7d3'; g.fillRect(0, 0, W, H); g.fillStyle = '#d9a86c'; g.fillRect(0, 600, W, 120); g.fillStyle = '#fff'; g.fillRect(0, 588, W, 14);
+    rr(g, 330, 60, 780, 420, 10, '#fff', 8); g.save(); g.beginPath(); g.rect(352, 82, 736, 376); g.clip(); g.fillStyle = '#bfe0ea'; g.fillRect(352, 82, 736, 376); g.fillStyle = '#9ccf8f'; g.fillRect(352, 400, 736, 60);
+    stick(g, 1100, 170, 800, 226, '#8a5a3a', 14); g.strokeStyle = OL; g.lineWidth = 3; g.beginPath(); g.moveTo(880, 214); g.lineTo(880, 290); g.stroke(); rr(g, 852, 290, 56, 66, 8, '#e9a23b', 4); rr(g, 838, 352, 84, 12, 5, '#8a5a3a', 4);
+    for (let i = 0; i < 3; i++) bird(g, [770, 906, 1000][i] + Math.sin(t * 2 + i * 2) * 10, [342, 196, 182][i] - Math.abs(Math.sin(t * 6 + i * 1.7)) * 9, i); g.restore(); g.fillStyle = OL; g.fillRect(716, 82, 6, 376); rr(g, 300, 470, 840, 30, 8, '#fff', 6);
+    draw(g, P, 180, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy' });
+    if (who === 'macy') C.cat(g, who, 600, 700, 0.74, { pose: 'stand', noShadow: true, eyes: 'wide', look: [0.6, -0.6], armL: 2.3, armR: 2.3, t });
+    else if (who === 'floppy') { C.cat(g, who, 560, 474, 0.6, { pose: 'flat', flip: true, noShadow: true, eyes: 'sleep', t }); zzz(g, t, 470, 330); }
+    else if (who === 'saki') C.cat(g, who, 440, 474, 0.56, { pose: 'sit', noShadow: true, eyes: 'half', look: [0.9, -0.1], t: 0 });
+    else if (who === 'simba') { const away = t > 1.7; C.cat(g, who, 560, 474, 0.6, { pose: 'sit', flip: away, noShadow: true, eyes: 'open', look: away ? [-0.9, 0.2] : [0.9, -0.2], t }); }
+    else C.cat(g, who, 560, 474, 0.58, { pose: 'crouch', noShadow: true, eyes: 'wide', mouth: Math.floor(t / 0.09) % 2 ? 'big' : 'w', look: [0.9, -0.3], t }); },
+  // one trick each. show: 'lesson' while it is being learned, otherwise the finished trick
+  trick(g, t, o) { const who = o.cat, P = me2(o), done = o.show !== 'lesson'; room(g, false, true);
+    if (who === 'cali') { rr(g, 968, 250, 30, 450, 6, '#c9a27a', 5); for (const [x, y, w] of [[900, 560, 170], [940, 410, 150], [900, 250, 170]]) rr(g, x, y, w, 22, 8, '#8fb3a0', 5); draw(g, P, 330, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', armR: [2.2, 0.3] });
+      const st = [[760, 700], [985, 560], [1015, 410], [985, 250]], last = done ? 3 : 2, u = ramp(t, 0.6, 2.5) * last, i = Math.min(last - 1, Math.floor(u)), f = Math.min(1, u - i), a0 = st[i], a1 = st[i + 1]; C.cat(g, who, a0[0] + (a1[0] - a0[0]) * f, a0[1] + (a1[1] - a0[1]) * f - Math.sin(f * Math.PI) * 70, 0.46, { pose: f > 0 && f < 1 ? 'stand' : 'sit', flip: true, noShadow: true, t, eyes: u >= last ? 'happy' : 'wide' }); if (u >= last && done) hearts(g, t, 985, 130); return; }
+    if (who === 'simba') { rr(g, 1050, 150, 190, 410, 6, '#3d7a68', 6); g.beginPath(); g.arc(1078, 360, 9, 0, 7); g.fillStyle = '#ffd23f'; g.fill(); g.strokeStyle = OL; g.lineWidth = 4; g.stroke();
+      const h = draw(g, P, 330, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', mouth: t < 0.8 && Math.floor(t / 0.15) % 2 ? 'grin' : 'smile', armR: [0.8, 0.2] }), [hx, hy] = hand(h, 470, 500); nib(g, hx + 16, hy);
+      const u = ramp(t, 0.7, 1.9), ov = done ? 0 : Math.sin(ramp(t, 1.9, 2.9) * Math.PI) * 330, x = 1150 - u * 500 - ov, mv = u < 1 || ov > 4; C.cat(g, who, x, 700, 0.58, { pose: mv ? 'quad' : 'sit', run: t * 3.6, flip: true, noShadow: true, t, eyes: mv ? 'wide' : 'happy' }); if (!mv && done) hearts(g, t, 640, 400); return; }
+    if (who === 'macy') { const h = draw(g, P, 360, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', armR: [1.5, 0.3] }), [hx, hy] = hand(h, 500, 330); nib(g, hx + 14, hy - 4);
+      if (!done && t < 2.3) macyBegs(g, t, 720, 700); else C.cat(g, who, 720 + (done ? Math.sin(t * 40) * 2 : 0), 700, 0.72, { pose: 'sit', flip: true, noShadow: true, t, eyes: 'plead', look: [-0.5, -0.7] }); if (done && t > 1.8) hearts(g, t, 720, 300); return; }
+    if (who === 'floppy') { draw(g, P, 330, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', mouth: t > 0.8 && t < 1.3 ? 'grin' : 'smile', armR: [1.0, 0.2] });
+      if (!done) { C.cat(g, who, 780, 700, 0.75, { pose: 'flat', flip: true, noShadow: true, eyes: 'sleep', t }); zzz(g, t, 880, 560); return; }
+      const f = ramp(t, 1.3, 1.6); if (f < 1) C.cat(g, who, 780, 700, 0.7, { pose: 'quad', flip: true, noShadow: true, eyes: 'open', tilt: -f * 0.5, t }); else { C.cat(g, who, 780, 700 - Math.max(0, Math.sin((t - 1.6) * 9)) * 14 * Math.max(0, 1 - (t - 1.6)), 0.75, { pose: 'flat', flip: true, noShadow: true, eyes: 'happy', t }); hearts(g, t, 780, 480); } return; }
+    { const h = draw(g, P, 330, 700, 0.6, { noShadow: true, look: 0.7, eyes: 'happy', armR: [0.45, 0.05] }), [hx, hy] = hand(h, 440, 560), gap = done ? 0 : 90, u = ramp(t, 0.6, 2.3), x1 = hx + 100 + gap, x = 1050 + (x1 - 1050) * u, up = u >= 1 && done;
+      C.cat(g, who, x, 700, up ? 0.7 : 0.6, { pose: u < 1 ? 'quad' : up ? 'stand' : 'sit', run: t * 2.2, flip: u < 1, noShadow: true, t, eyes: 'half', look: [-0.7, -0.5] }); if (up) L.heart(g, hx + 10, hy - 70 - (t - 2.3) * 50, 28, '#ff5d8f', 0); } },
+  // the box from the delivery, and where each of the five ends up
+  box(g, t) { room(g, false, true); rr(g, 60, 370, 260, 280, 44, '#7fa894'); rr(g, 40, 480, 300, 180, 34, '#9cc2af'); C.cat(g, 'saki', 190, 500, 0.5, { pose: 'sit', noShadow: true, t, eyes: 'half', look: [0.8, 0.2] });
+    const bx = 660, by = 700, w = 340, hg = 180, fold = ramp(t, 1.3, 2.0); rr(g, bx - w / 2, by - hg, w, hg, 6, '#a9743f');
+    C.cat(g, 'floppy', bx, by - 84, 0.6, { pose: 'flat', noShadow: true, t, eyes: 'happy' }); rr(g, bx - w / 2, by - 112, w, 112, 6, '#d9a86c'); g.fillStyle = OL; g.fillRect(bx - 40, by - 70, 80, 6);
+    g.save(); g.translate(bx - w / 2, by - hg); g.rotate(-0.12); rr(g, -160, -12, 164, 22, 5, '#d9a86c'); g.restore(); C.cat(g, 'cali', bx - w / 2 - 84, by - hg - 4, 0.42, { pose: 'sit', noShadow: true, t, eyes: 'open', look: [0.6, 0.4] });
+    g.save(); g.translate(bx + w / 2, by - hg); g.rotate(0.15 + fold * 1.25); rr(g, -4, -12, 164, 22, 5, '#d9a86c'); g.restore();
+    C.cat(g, 'macy', bx + w / 2 + 96, 700, 0.62, { pose: fold >= 1 ? 'sit' : 'stand', flip: true, noShadow: true, t, eyes: fold >= 1 ? 'wide' : 'plead', look: [-0.7, -0.2], armL: 2.2, armR: 2.2 });
+    C.cat(g, 'simba', 1150, 700, 0.5, { pose: 'quad', flip: true, noShadow: true, t, eyes: 'open', look: [-0.8, 0.1] }); } };
+{ const catBase = SCENES.cat; SCENES.cat = (g, t, o) => (MORE_SC[o.act] ? MORE_SC[o.act](g, t, o) : catBase(g, t, o)); }

@@ -8,12 +8,13 @@ import { initPhone } from './phone.js';
 import { buildStreet, buildRoom, buildGarden, buildYard, drawBed, SHOPS, NPC, drawNPC } from './town.js';
 import * as Snd from './sound.js';
 import * as Net from './net.js';
-import { STORIES, due as storyDue } from './stories.js';
+import { STORIES, due as storyDue, opt as storyOpt, INFO as STORY_INFO } from './stories.js';
 import * as Act from './acts.js';
 import * as Chat from './chat.js';
 import * as TownMap from './map.js';
 import { buildCity, wx, wz, mapX, mapY } from './city.js';
 import { titleStart, titleStop, drawTitle, HOW } from './front.js';
+import { BISCUIT_LOG } from './history.js';
 const { C, PP, DG } = window.M, MU = 0.002075, TEST = new URLSearchParams(location.search).has('test'), SCN0 = !TEST || /[?&]scenes=1/.test(location.search), $ = id => document.getElementById(id);
 // settings kept on this device: how fast the clock runs, and whether the short scenes play
 const pref = (k, d) => { try { return localStorage.getItem('room.' + k) || d; } catch (e) { return d; } }, setPref = (k, v) => { try { localStorage.setItem('room.' + k, v); } catch (e) {} }, RATES = { slow: 0.8, normal: 1.2, fast: 1.8 };
@@ -120,7 +121,9 @@ const SPOT = {
 };
 const cats = {}; for (const who of S.CATS) cats[who] = { who, card: catCard(), spot: null, pos: [0, 0], path: [], phase: 0, last: -1, hidden: true, force: null, dir: 1 };
 function paintCat(c) { const sp = SPOT[c.who][c.spot], mv = c.path.length > 0;
-  c.card.paint(x => mv ? C.cat(x, c.who, c.dir < 0 ? -80 : 80, 0, 1, { pose: 'quad', run: c.phase, flip: c.dir < 0, noShadow: true, t: 0 }) : C.cat(x, c.who, 0, 0, 1, { pose: sp.pose, flip: !!sp.flip, noShadow: true, t: 0 }));
+  const want = !mv && G ? S.catWant(G, c.who) : null; c.want = want || null;
+  c.card.paint(x => { if (mv) return C.cat(x, c.who, c.dir < 0 ? -80 : 80, 0, 1, { pose: 'quad', run: c.phase, flip: c.dir < 0, noShadow: true, t: 0 }); C.cat(x, c.who, 0, 0, 1, { pose: sp.pose, flip: !!sp.flip, noShadow: true, t: 0 });
+    if (want) { const kk = C.CATS[c.who].size, hp = ({ sit: [0, -180], stand: [0, -220], quad: [14, -124], crouch: [18, -88], flat: [-46, -60] })[sp.pose] || [0, -180], sd = sp.flip ? -1 : 1; wantIcon(x, want, sd, sd * (hp[0] * kk + 150), Math.max(-380, hp[1] * kk - 190), 1.5); } });
   const col = G && G.acc && G.acc[c.who], HEAD = { sit: [0, -180], stand: [0, -220], quad: [14, -124], crouch: [18, -88], flat: [-46, -60] }, pose = mv ? 'quad' : sp.pose;
   if (col && HEAD[pose]) { const k = C.CATS[c.who].size, fl = mv ? c.dir < 0 : !!sp.flip, x0 = ((mv ? 80 : 0) * (mv && fl ? -1 : 1)) + (fl ? -1 : 1) * HEAD[pose][0] * k, y0 = (HEAD[pose][1] + 80) * k, g = c.card.x; g.fillStyle = col; g.strokeStyle = '#2b2342'; g.lineWidth = 4; g.lineJoin = 'round'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + sd * 30 * k, y0 - 16 * k); g.lineTo(x0 + sd * 30 * k, y0 + 16 * k); g.closePath(); g.fill(); g.stroke(); } g.beginPath(); g.arc(x0, y0, 8 * k, 0, 7); g.fill(); g.stroke(); c.card.tex.needsUpdate = true; }
   if (mv) c.card.put(c.pos[0] - (c.dir < 0 ? -0.136 : 0.136), 0, c.pos[1]); else c.card.put(...sp.at); }
@@ -135,7 +138,8 @@ function wantSpot(who) { const d = G.d, m = G.min % 1440, slot = m < 720 ? 0 : m
   if (who === 'floppy') return slot === 1 ? 'bedrug' : 'floor';
   return d.caliShut && !d.caliFound ? null : slot === 1 ? 'shelf' : 'tree'; }
 function placeCats(jump) { for (const who of S.CATS) { const c = cats[who], k = wantSpot(who); if (!k) hideCat(c); else if (c.hidden || c.spot !== k) sendCat(c, k, jump || c.hidden); }
-  const m = G.min % 1440, full = (m < 720 && G.d.fedAM) || (m >= 960 && G.d.fedPM); ext.food.forEach(f => { f.visible = full; }); props(); }
+  const m = G.min % 1440, full = (m < 720 && G.d.fedAM) || (m >= 960 && G.d.fedPM); ext.food.forEach(f => { f.visible = full; }); props();
+  for (const who of S.CATS) { const c = cats[who]; if (!c.hidden && !c.path.length && c.spot && (S.catWant(G, who) || null) !== (c.want || null)) paintCat(c); } }
 function props() { const c = G.case, open = !!(c && c.state === 'open'); ext.bagFloor.visible = ext.hits.bag.visible = open; ext.lizard.visible = ext.hits.lizard.visible = open || !!G.lizard; ext.bagTop.visible = !open && G.stock.treats > 0 && !G.treatSafe; }
 function tanArrive(jump) { T.here = true; T.leaving = false; T.card.mesh.visible = true; if (jump) { T.pos = [1.9, 0.6]; T.path = []; } else { T.pos = DOOR.slice(); T.path = route(DOOR, [1.9, 0.6], true); } T.face = -1; drawTan(); T.card.put(T.pos[0], 0, T.pos[1]); }
 function tanLeave(jump) { if (!T.here) return; if (jump) { T.here = false; T.path = []; T.card.mesh.visible = false; } else { T.leaving = true; T.path = route(T.pos, DOOR, true); } }
@@ -162,7 +166,7 @@ for (const [id, nm, st] of [['fridge', 'Fridge', [-8.35, -1.0]], ['counter', 'Ki
 const mins = n => n + ' min', plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const HIS_LOOK = { tv: 'Her TV.', tanmay: 'She is home. Saki has the cushion next to her.', fridge: 'Her fridge.', counter: 'Her kitchen. The kettle is already out.', bowls: 'Five bowls on a blue mat.', sofa: 'Her sofa.', bed: 'Her bed. Saki is usually on the pillow.', wardrobe: 'Her wardrobe. Your grey hoodie is in there somewhere.', door: 'Your car is outside.', shelf: 'Her bookshelf. The cat treats are kept on top.' };
 function actsHis(t) { const A = [], st = G.stock, add = (label, cost, run) => A.push({ label, cost, run });
-  if (t.kind === 'cat') { if (cats[t.id].hidden) return A; for (const [a, label, n] of S.CAT_ACTS) add(label, mins(n) + (a === 'treat' ? ' · ' + st.treats + ' left' : ''), () => S.catAct(G, t.id, a)); }
+  if (t.kind === 'cat') { if (cats[t.id].hidden) return A; for (const [a, label, n] of S.CAT_ACTS) add(label, mins(n) + (a === 'treat' ? ' · ' + st.treats + ' left' : ''), () => S.catAct(G, t.id, a)); for (const [a, label, n] of S.CAT_MORE) if (a !== 'trick') add(label, mins(n), () => S.catMore(G, t.id, a)); }
   if (t.kind === 'tanmay') { add('Talk', mins(15), () => S.hisTalk(G)); add('Sit together on the sofa', mins(30), () => S.hisSit(G)); }
   if (t.kind === 'counter' && (T.here || G.liveT)) { add('Make chai together', mins(20), () => S.hisChai(G)); add('Cook together', '1 hour', () => S.hisCook(G)); }
   if (t.kind === 'bowls') add('Fill the bowls', mins(10), () => S.hisBowls(G)); if (t.kind === 'sofa' && (T.here || G.liveT)) add('Sit together', mins(30), () => S.hisSit(G));
@@ -187,12 +191,15 @@ function lookText(t) { if (t.look) return t.look(); if (his() && HIS_LOOK[t.kind
   return ''; }
 function actionsFor(t) { if (t.acts) return t.acts(); if (his()) return actsHis(t); const d = G.d, st = G.stock, w = S.workInfo(G), A = [];
   if (t.kind === 'cat') { const who = t.id, c = cats[who]; if (c.hidden) return A;
-    if (who === 'simba' && c.spot === 'door' && !c.path.length) A.push({ label: 'Let him out', run: () => S.simbaDoor(G, true) }, { label: 'Not now', run: () => S.simbaDoor(G, false) });
-    for (const [a, label, n] of S.CAT_ACTS) A.push({ label, cost: mins(n) + (a === 'treat' ? ' · ' + st.treats + ' left' : ''), run: () => { const r = S.catAct(G, who, a); if (r.moved === 'simba') cats.simba.force = 'door'; return r; } });
+    if (who === 'simba' && c.spot === 'door' && !c.path.length) A.push({ want: 'door', label: 'Let him out', run: () => S.simbaDoor(G, true) }, { label: 'Not now', run: () => S.simbaDoor(G, false) });
+    for (const [a, label, n] of S.CAT_ACTS) A.push({ want: ({ wand: 'play', brush: 'brush' })[a], label, cost: mins(n) + (a === 'treat' ? ' · ' + st.treats + ' left' : ''), run: () => { const r = S.catAct(G, who, a); if (r.moved === 'simba') cats.simba.force = 'door'; return r; } });
     if (G.case && G.case.state === 'open') A.unshift({ label: 'Look closely', cost: mins(2), run: () => SCN ? (closeUp('cat', who), null) : S.caseLook(G, who) });
+    for (const [a, label, n] of S.CAT_MORE) { if (a === 'trick') { const tk = S.trickOf(G, who); A.push({ label: tk.done ? 'Show the trick: ' + tk.name : 'Trick lesson: ' + tk.name + ' (' + tk.n + ' of ' + tk.need + ')', cost: mins(tk.done ? 5 : n) + (tk.done ? '' : who === 'saki' ? ' · a spoon of ice cream' : ' · a treat'), run: () => S.catMore(G, who, 'trick') }); } else A.push({ want: ({ lap: 'lap', laser: 'play', blink: 'blink', birds: 'birds' })[a], label, cost: mins(n), run: () => S.catMore(G, who, a) }); }
+    if ((G.mem.box || 0) > 0) A.push({ want: 'box', label: 'Put out the cardboard box', cost: mins(5), run: () => S.catBox(G) });
     if (st.catnip > 0) A.push({ label: 'Give catnip', cost: mins(5) + ' · ' + st.catnip + ' left', run: () => S.giveCatnip(G, who) });
     if (who === 'saki' && st.berries > 0) A.push({ label: 'Share a strawberry', cost: mins(5) + ' · ' + st.berries + ' left', run: () => S.berries(G, true) });
-    if (who === 'saki') A.push({ label: 'Share a spoon of ice cream', cost: mins(5) + ' · ' + plural(st.ice, 'scoop', 'scoops') + ' left', run: () => S.catAct(G, 'saki', 'ice') }); }
+    if (who === 'saki') A.push({ label: 'Share a spoon of ice cream', cost: mins(5) + ' · ' + plural(st.ice, 'scoop', 'scoops') + ' left', run: () => S.catAct(G, 'saki', 'ice') });
+    { const cw = S.catWant(G, who), wi = cw ? A.findIndex(x => x.want === cw) : -1; if (wi >= 0) { const [x] = A.splice(wi, 1); x.cost = (x.cost ? x.cost + ' · ' : '') + 'wants this'; A.unshift(x); } } }
   if (t.kind === 'tanmay') { A.push({ label: 'Talk', cost: mins(15), run: () => S.talk(G) }, { label: 'Sit together on the sofa', cost: mins(30), run: () => S.sitWith(G) }); if (st.flowers > 0) A.push({ label: 'Give him marigolds', cost: st.flowers + ' left', run: () => S.giveFlowers(G) }); }
   if (t.kind === 'fridge') { A.push({ label: 'Eat something quick', cost: mins(10) + ' · uses a meal', run: () => S.cook(G, true) }); if (st.berries > 0) A.push({ label: 'Eat a bowl of strawberries', cost: mins(5) + ' · ' + st.berries + ' left', run: () => S.berries(G, false) }); }
   if (t.kind === 'counter') A.push({ label: 'Cook from a recipe', cost: S.dishList(G).filter(q => q.can).length + ' you can make now', run: () => { openRecipes(t); return null; } }, { label: 'Cook a meal', cost: mins(40) + ' · uses a meal', run: () => { const r = S.cook(G, false); if (r.ask) { cats.macy.force = 'kitchen'; placeCats(false); } return r; } },
@@ -249,7 +256,7 @@ function scenePerson(g, name, x, y, s, o) { return PP.person(g, name, x, y, s, O
 function sceneFor(t, a, before) { const lab = a.label || ''; if (a.scene) return Object.assign({}, a.scene); if (!t) return null; if (t.kind === 'desk' && /^Work/.test(lab)) return { id: 'desk', dur: 4400, at: place };
   if (t.kind === 'dog') { if (/Walk them/.test(lab)) return { id: 'walk', dur: 4200 }; const act = /hand/.test(lab) ? 'hand' : /biscuit/.test(lab) ? 'biscuit' : /^Pet/.test(lab) ? 'pet' : /ball/.test(lab) ? 'fetch' : /Belly/.test(lab) ? 'belly' : null; if (!act) return null; const b0 = before && before[t.id] !== undefined ? before[t.id] : G.dogs[t.id]; return { id: 'dog', dog: t.id, act, stage: his() ? 'family' : S.dogStage(b0), d: his() ? 1 : G.dogs[t.id] - b0, dur: act === 'fetch' ? 4000 : 3400 }; }
   if (/^Feed the dogs$/.test(lab)) return { id: 'dogfeed' }; if (/^Nap for/.test(lab)) return { id: 'nap', dur: 4000 }; if (/^Watch TV$/.test(lab)) return { id: 'tv', solo: true }; if (/^Sit for half/.test(lab)) return { id: 'sofa', solo: true };
-  if (t.kind === 'cat') { const act = /Pet/.test(lab) ? 'pet' : /Brush/.test(lab) ? 'brush' : /hold/.test(lab) ? 'hold' : /treat|ice cream|strawberry/.test(lab) ? 'treat' : /Wand/.test(lab) ? 'wand' : /Tease/.test(lab) ? 'tease' : /catnip/.test(lab) ? 'catnip' : null; return act ? { id: 'cat', cat: t.id, act, dur: 3200 } : null; }
+  if (t.kind === 'cat') { const act = /Pet/.test(lab) ? 'pet' : /Brush/.test(lab) ? 'brush' : /hold/.test(lab) ? 'hold' : /treat|ice cream|strawberry/.test(lab) ? 'treat' : /Wand/.test(lab) ? 'wand' : /Tease/.test(lab) ? 'tease' : /catnip/.test(lab) ? 'catnip' : /^Lap time/.test(lab) ? 'lap' : /^Laser/.test(lab) ? 'laser' : /blink/.test(lab) ? 'blink' : /claws/.test(lab) ? 'nails' : /birds/.test(lab) ? 'birds' : /^Trick lesson|^Show the trick/.test(lab) ? 'trick' : /cardboard box/.test(lab) ? 'box' : null; return act ? { id: 'cat', cat: t.id, act, dur: /^(lap|laser|blink|nails|birds|trick|box)$/.test(act) ? 3600 : 3200 } : null; }
   if (/TV with/.test(lab)) return { id: 'tv', dur: 4200 }; if (/^Talk/.test(lab) && (t.kind === 'tanmay' || t.kind === 'tanmayHis')) return { id: 'talk' }; if (/Sit (together|here with)/.test(lab)) return { id: 'sofa' };
   if (/chai (for two|together)/.test(lab)) return { id: 'chai', dur: 4200 }; if (/^Make chai$/.test(lab)) return { id: 'chai', solo: true, dur: 4200 }; if (/Cook together/.test(lab)) return { id: 'cook', dur: 4400 };
   if (/^Cook a meal$/.test(lab)) return { id: 'cook1', dur: 4600 }; if (/dal/.test(lab)) return { id: 'cook1', dal: true, dur: 4600 };
@@ -267,7 +274,7 @@ function events(ev, jump) { for (const e of ev) {
     if (e === 'collapse') { night(true); return true; } }
   if (ev.includes('delivery')) { toast(his() ? 'Tyson and Taurus bark at the delivery driver until he leaves the bag at the gate.' : 'Dev from Banerjee\'s is at the door with your order.'); Snd.sfx(his() ? 'bark' : 'door'); }
   placeCats(jump); phonePoll(); if (place === 'home' && modal.hidden && !fading && !guess) { const sid = storyDue(G); if (sid) runStory(sid); } return false; }
-const STORY_TITLE = { storm: 'Friday night', meet: 'Taurus meets the cats', mum: 'Sunday morning', dig: 'The dug-up bed' };
+const STORY_TITLE = Object.fromEntries(Object.entries(STORY_INFO).map(([k, v]) => [k, v[0]])); storyOpt.moments = !TEST || /[?&]moments=1/.test(location.search);   // tests that run many days in a row leave the small cat moments off
 function runStory(id) { hidePanel(); phone.close(); const title = STORY_TITLE[id], show = node => sheet(title, [node.text], node.opts.map((o, i) => [o.label, () => { const before = values(), nx = o.pick(G); hud(before); save(); if (nx.end) sheet(title, [nx.end], [['Close', () => { closeSheet(); placeCats(true); if (rooms.garden) drawBeds(); }]]); else show(nx); }, i > 0])); if (id === 'storm') Snd.sfx('thud'); show(STORIES[id](G)); }
 const BARS = [['sleep', 'Sleep', '#7fb7c9'], ['hunger', 'Food', '#e9a23b'], ['love', 'Tanmay', '#ff7d9c'], ['simba', 'Simba', '#f6953b'], ['macy', 'Macy', '#d9d2c7'], ['saki', 'Saki', '#9a97aa'], ['floppy', 'Floppy', '#f8ba68'], ['cali', 'Cali', '#f08a2e'], ['tyson', 'Tyson', '#6f9bea'], ['taurus', 'Taurus', '#e2606b']];
 const values = () => G ? { sleep: G.sleep, hunger: G.hunger, love: G.love, money: G.money, ...G.trust, ...G.dogs } : {};
@@ -354,7 +361,7 @@ let busy3d = false, ballS = null;
 function dogInit(pl) { const S0 = DOGSPOT[pl], o = DOGS[pl] = {}; for (const who of ['tyson', 'taurus']) o[who] = { who, path: [], x: S0[who][0], z: S0[who][1], y: 0, tx: S0[who][0], tz: S0[who][1], pose: 'sit', rest: 'sit', flip: who === 'tyson', run: 0, next: 0, sp: 1.5, sig: '', paintAt: 0, script: null, hide: false, sleepy: false, moving: false }; }
 const dogStageOf = who => his() ? 'family' : S.dogStage(G.dogs[who]);
 // a thought over the dog's head: the one thing he wants just now
-function wantIcon(g, want, side) { const x = side * 165, y = -548; g.save(); g.translate(x, y); g.scale(1.45, 1.45); g.translate(-x, -y); g.fillStyle = '#fff'; g.strokeStyle = '#2b2342'; g.lineWidth = 7; g.beginPath(); g.roundRect(x - 62, y - 58, 124, 108, 34); g.fill(); g.stroke(); for (const [dx, dy, r] of [[-side * 46, 66, 11], [-side * 66, 88, 7]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); g.stroke(); }
+function wantIcon(g, want, side, X, Y, SC = 1.45) { const x = X === undefined ? side * 165 : X, y = Y === undefined ? -548 : Y; g.save(); g.translate(x, y); g.scale(SC, SC); g.translate(-x, -y); g.fillStyle = '#fff'; g.strokeStyle = '#2b2342'; g.lineWidth = 7; g.beginPath(); g.roundRect(x - 62, y - 58, 124, 108, 34); g.fill(); g.stroke(); for (const [dx, dy, r] of [[-side * 46, 66, 11], [-side * 66, 88, 7]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); g.stroke(); }
   g.translate(x, y - 4); g.lineWidth = 5; g.lineJoin = g.lineCap = 'round'; const F = c => { g.fillStyle = c; g.fill(); g.stroke(); };
   if (want === 'fetch') { g.beginPath(); g.arc(0, 0, 30, 0, 7); F('#c6e04a'); g.strokeStyle = '#fff'; g.beginPath(); g.arc(-34, 0, 30, -0.9, 0.9); g.stroke(); }
   else if (want === 'water' || want === 'pool') { g.beginPath(); g.moveTo(0, -38); g.bezierCurveTo(34, 2, 28, 30, 0, 30); g.bezierCurveTo(-28, 30, -34, 2, 0, -38); F('#4fb3d9'); if (want === 'pool') { g.beginPath(); g.ellipse(0, 34, 44, 8, 0, 0, 7); F('#bfe0ea'); } }
@@ -364,6 +371,13 @@ function wantIcon(g, want, side) { const x = side * 165, y = -548; g.save(); g.t
   else if (want === 'yard') { g.beginPath(); g.roundRect(-24, -38, 48, 74, 4); F('#58b583'); g.beginPath(); g.arc(12, 2, 5, 0, 7); F('#ffd23f'); }
   else if (want === 'tug') { g.strokeStyle = '#2b2342'; g.lineWidth = 20; g.beginPath(); g.moveTo(-32, 14); g.bezierCurveTo(-10, -26, 10, 30, 32, -12); g.stroke(); g.strokeStyle = '#e9a23b'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#2b2342'; g.lineWidth = 5; for (const [a, b] of [[-32, 14], [32, -12]]) { g.beginPath(); g.arc(a, b, 11, 0, 7); F('#e9a23b'); } }
   else if (want === 'dig') { g.beginPath(); g.moveTo(-42, 28); g.quadraticCurveTo(0, -34, 42, 28); g.closePath(); F('#e6cf9a'); for (const [a, b] of [[-6, -30], [10, -36]]) { g.beginPath(); g.arc(a, b, 8, 0, 7); F('#fff'); } }
+  else if (want === 'play') { g.beginPath(); g.moveTo(-34, 30); g.lineTo(4, -24); g.stroke(); g.beginPath(); g.moveTo(4, -24); g.quadraticCurveTo(32, -34, 26, -2); g.stroke(); g.beginPath(); g.ellipse(26, 12, 10, 16, 0.3, 0, 7); F('#ff7d9c'); }
+  else if (want === 'door') { g.beginPath(); g.roundRect(-22, -38, 44, 70, 4); F('#b9814f'); g.beginPath(); g.arc(11, 0, 5, 0, 7); F('#ffd23f'); }
+  else if (want === 'birds') { g.beginPath(); g.ellipse(-4, 6, 26, 18, 0, 0, 7); F('#7fb7e6'); g.beginPath(); g.arc(20, -12, 12, 0, 7); F('#7fb7e6'); g.beginPath(); g.moveTo(30, -15); g.lineTo(45, -10); g.lineTo(30, -5); g.closePath(); F('#f2a23a'); g.beginPath(); g.moveTo(-14, 4); g.quadraticCurveTo(-4, -12, 8, 6); g.stroke(); }
+  else if (want === 'brush') { g.beginPath(); g.roundRect(-38, -8, 46, 16, 7); F('#b9814f'); g.beginPath(); g.roundRect(4, -18, 34, 28, 6); F('#f2d7a0'); for (const a of [12, 21, 30]) { g.beginPath(); g.moveTo(a, 10); g.lineTo(a, 26); g.stroke(); } }
+  else if (want === 'blink') { for (const a of [-20, 20]) { g.beginPath(); g.arc(a, -10, 14, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); } g.beginPath(); g.moveTo(-6, 16); g.lineTo(0, 22); g.lineTo(6, 16); g.stroke(); }
+  else if (want === 'lap') { g.beginPath(); g.moveTo(0, 28); g.bezierCurveTo(-48, -4, -22, -42, 0, -14); g.bezierCurveTo(22, -42, 48, -4, 0, 28); g.closePath(); F('#ff7d9c'); }
+  else if (want === 'box') { g.beginPath(); g.rect(-30, -8, 60, 38); F('#c99a62'); g.beginPath(); g.moveTo(-30, -8); g.lineTo(-44, -28); g.lineTo(-8, -28); g.lineTo(0, -8); g.closePath(); F('#dbb07a'); g.beginPath(); g.moveTo(30, -8); g.lineTo(44, -28); g.lineTo(8, -28); g.lineTo(0, -8); g.closePath(); F('#dbb07a'); }
   else if (want === 'pet') { g.beginPath(); g.roundRect(-18, -36, 36, 64, 16); F('#f0c9a8'); g.beginPath(); g.ellipse(-24, 2, 9, 15, 0.5, 0, 7); F('#f0c9a8'); }
   else { for (const [a, b] of [[-26, -12], [-9, -28], [9, -28], [26, -12]]) { g.beginPath(); g.ellipse(a, b, 9, 12, 0, 0, 7); F('#ff7d9c'); } g.beginPath(); g.ellipse(0, 12, 22, 18, 0, 0, 7); F('#ff7d9c'); }
   g.restore(); }
@@ -563,14 +577,18 @@ $('bPhone').onclick = () => { if (!G) return; hidePanel(); $('banner').hidden = 
 
 // ---------- the notebook and the answer to a case ----------
 const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
-function openNotebook() { if (!G) return; G.noteNew = false; const c = G.case, open = c && c.state === 'open';
+function openNotebook(said) { if (!G) return; G.noteNew = false; const c = G.case, open = c && c.state === 'open';
   const b = sheet('Notebook', [], (open ? [['Give your answer', openAnswer]] : []).concat(G.reports.length ? [['Last week\'s report', openReport, true]] : [], [['Close', closeSheet, true]]));
   if (c) { b.appendChild(el('h3', '', 'The treat bag')); b.appendChild(el('p', 'note', open ? 'Open. One answer only, by ' + (G.day > c.day ? 'tonight.' : 'tomorrow night.') : 'Closed. You had ' + c.score + ' of 3 right.'));
     const ul = el('ul', 'obs'); for (const o of c.obs) { const li = el('li'); li.append(el('b', '', S.DAYS[S.dow(o.day)] + ' ' + S.clock(o.min) + ' · ' + S.OBS_PLACE[o.k] + '. '), o.text); ul.appendChild(li); } if (!c.obs.length) ul.appendChild(el('li', '', 'Nothing written yet. What you look at in the flat is written here.')); b.appendChild(ul); }
   b.appendChild(el('h3', '', 'The cats')); let any = false;
+  { const ul = el('ul', 'obs'); for (const who of S.CATS) { const li = el('li'); li.append(el('b', '', name(who) + ': '), S.traitLine(G, who) + '.'); ul.appendChild(li); } b.appendChild(ul); }
   for (const who of S.CATS) { const facts = G.notes.filter(k => k.startsWith(who + ':')); if (!facts.length) continue; any = true; const ul = el('ul', 'obs'); const li = el('li'); li.append(el('b', '', name(who) + '. '), facts.map(k => S.FACTS[k]).join(' ')); ul.appendChild(li); b.appendChild(ul); }
   if (!any) b.appendChild(el('p', 'note', 'Nothing written yet. Time spent with a cat adds what you saw to this page.'));
-  b.appendChild(el('h3', '', 'This week\'s episode')); const row = el('div', 'shop'), inp = el('input', 'code'), go3 = el('button', 'buy', 'Add'), msg = el('p', 'note', 'Each Saturday episode comes with a code. Adding it makes what happened in the episode true in the game.'); inp.placeholder = 'EP5-...'; inp.setAttribute('aria-label', 'Episode code'); go3.type = 'button'; go3.onclick = () => { const before = values(); msg.textContent = S.episode(G, inp.value); hud(before); save(); }; row.append(inp, go3); b.append(row, msg); hud(); }
+  b.appendChild(el('h3', '', 'This week\'s episode')); const row = el('div', 'shop'), inp = el('input', 'code'), go3 = el('button', 'buy', 'Add'), msg = el('p', 'note', typeof said === 'string' ? said : 'Each Saturday episode comes with a code, shown at the end of it. Adding it makes what happened in the episode true in the game.'); inp.placeholder = 'EP5-...'; inp.setAttribute('aria-label', 'Episode code'); go3.type = 'button'; go3.onclick = () => { const before = values(), had = (G.eps || []).length, r = S.episode(G, inp.value); props(); hud(before); save(); if ((G.eps || []).length > had) openNotebook(r); else msg.textContent = r; }; row.append(inp, go3); b.append(row, msg);
+  for (const h of S.episodesIn(G)) { const d = el('details', 'ep'), sm = el('summary', '', 'Episode ' + h.n + '. ' + h.title + ' (' + h.day + ')'); Object.assign(d.style, { margin: '8px 0 0', background: 'rgba(244,236,217,.07)', borderRadius: '10px', padding: '2px 12px 8px' }); Object.assign(sm.style, { cursor: 'pointer', fontWeight: '700', padding: '8px 0' }); d.appendChild(sm); const ul = el('ul', 'obs'); for (const ln of h.lines) ul.appendChild(el('li', '', ln)); d.appendChild(ul);
+    if (h.id === 'ep5') { d.appendChild(el('p', 'note', 'The robot\'s log for that day:')); const lg = el('ul', 'obs'); for (const [at, ln] of BISCUIT_LOG) { const li = el('li'); li.append(el('b', '', at + '  '), ln); lg.appendChild(li); } d.appendChild(lg); } b.appendChild(d); }
+  hud(); }
 function openAnswer() { const pickd = [null, null, null], b = sheet('What happened to the treats?', [], [['That is my answer', () => { if (pickd.includes(null)) { warn.textContent = 'Answer all three first.'; return; } const before = values(), r = S.caseAnswer(G, ...pickd); props(); hud(before); save(); sheet(r.score === 3 ? 'Case closed' : 'Case closed, with mistakes', r.lines, [['Close', closeSheet]]); }], ['Back to the notebook', openNotebook, true]]);
   S.CASE_Q.forEach(([q, opts], i) => { b.appendChild(el('p', 'q', q)); const row = el('div', 'opts'); for (const [id, label] of opts) { const x = el('button', '', label); x.type = 'button'; x.onclick = () => { pickd[i] = id; for (const y of row.children) y.classList.toggle('on', y === x); }; row.appendChild(x); } b.appendChild(row); });
   const warn = el('p', 'note', 'You answer once. What you decide is what you act on.'); b.appendChild(warn); }
