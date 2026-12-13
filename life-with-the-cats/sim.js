@@ -169,7 +169,7 @@ export function note(G, k) { if (FACTS[k] && !G.notes.includes(k)) { G.notes.pus
 
 // ---------- the first case: the treat bag ----------
 const OBS = {
-  bag: G => 'The treat bag is on the floor by the bookshelf, empty. One bottom corner is chewed through. ' + (G.case.night ? 'It went on the top shelf at ten past six. The robot logged a sound near the bookshelf at half past two in the night.' : 'It was on the top shelf ' + (G.case.heard ? 'until half past two. You heard it fall.' : 'when you left for work.')),
+  bag: G => 'The treat bag is on the floor by the bookshelf, empty. One bottom corner is chewed through. ' + (G.case.night ? 'It went on the top shelf at ten past six and was on the floor by half past two in the night.' : 'It was on the top shelf ' + (G.case.heard ? 'until half past two. You heard it fall.' : 'when you left for work.')),
   top: () => 'The top shelf is dusty. There is one line of paw prints in the dust, small ones, and a few short hairs, black and orange.',
   behind: () => 'The books on the top shelf are pushed to one side. In the gap behind them is a lizard\'s tail, with no lizard.',
   lizard: () => 'A small brown lizard is flat against the wall above the bookshelf. It has no tail.',
@@ -387,13 +387,12 @@ export function dressCat(G, who, col) { G.acc = G.acc || {}; const first = !G.ac
 // ---- the weekly episode: what happened in it becomes a fact in the game ----
 // ---------- the series: an episode's code makes what happened in it true in the game (the list itself is in history.js) ----------
 const EP_DO = { ep4: G => { gain(G, 'cali', 3); },
-  ep5: G => { gain(G, 'cali', 3); gain(G, 'saki', 2); G.robot = true;
-    if (!G.case && !G.cases.treats) { G.case = { id: 'treats', day: G.day, state: 'open', obs: [], heard: false, night: true, simbaAlibi: false, simbaLeft: 0 }; G.stock.treats = 0; return ' The treat bag is on the floor by the bookshelf. Look round the shelf and at each cat, then answer in the notebook.'; }
-    return G.case && G.case.state === 'open' ? ' The bag from the episode is the one on your floor now.' : ' You have already answered for that bag.'; } };
+  // Thursday of episode 5: she saw the photos and said nothing, so all five give a little; Saki, who was seen stuck on the lily pad, gives most
+  ep5: G => { for (const c of CATS) gain(G, c, c === 'saki' ? 4 : 2); G.robot = 'rice'; } };
 const epOf = k => HISTORY.find(h => h.code === k || (h.also || []).includes(k));
 export const episodesIn = G => HISTORY.filter(h => (G.eps || []).some(k => epOf(k) === h));
 export function episode(G, code) { const k = String(code || '').trim().toUpperCase(), h = epOf(k); if (!h) return 'That is not an episode code.'; G.eps = G.eps || []; if (episodesIn(G).includes(h)) return 'That episode is already in the game.';
-  G.eps.push(h.code); const more = EP_DO[h.id] ? EP_DO[h.id](G) || '' : ''; return 'Episode ' + h.n + ' is in the game. ' + h.game.split(' If you have not')[0] + more; }
+  G.eps.push(h.code); const more = EP_DO[h.id] ? EP_DO[h.id](G) || '' : ''; return 'Episode ' + h.n + ' is in the game. ' + h.game + more; }
 
 // ---- the TV ----
 const SHOWS = [['lizards', 'a documentary about lizards', ' Cali sits a foot from the screen for all of it.'], ['cricket', 'the cricket highlights', ' Somebody is out. Neither of you saw how.'], ['cooking', 'a cooking contest', ' Macy watches the pan the whole time.'], ['space', 'an old space cartoon', ' The rocket is on strings. You can see them.'], ['mystery', 'a detective series', ' You guess the wrong person.']];
